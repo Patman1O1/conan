@@ -11,7 +11,6 @@
 
 // Local Includes
 #include <memory/alignment.hpp>
-#include <memory/layout_error.hpp>
 
 namespace memory {
     // ── `layout` Definition ─────────────────────────────────────────────────
