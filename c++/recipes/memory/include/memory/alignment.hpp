@@ -74,11 +74,27 @@ namespace memory {
 
             return alignment(val);
         }
-
+        
         static constexpr auto construct(
             const std::align_val_t val
         ) noexcept -> std::optional<alignment> {
             return construct(static_cast<std::size_t>(val));
+        }
+
+        // # Safety
+        // `val` must be a positive power of two.
+        static constexpr auto unchecked_construct(
+            const std::size_t val
+        ) noexcept -> alignment {
+            return alignment(val);
+        }
+
+        // # Safety
+        // `val` must be a positive power of two.
+        static constexpr auto unchecked_construct(
+            const std::align_val_t val
+        ) noexcept -> alignment {
+            return alignment(static_cast<std::size_t>(val));
         }
 
         template<typename T>
