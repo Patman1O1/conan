@@ -5,12 +5,14 @@
 #include <cstddef>
 
 // ISO C++ Includes
+#include <algorithm>
 #include <expected>
 #include <limits>
-#include <system_error>
+#include <utility>
 
 // Local Includes
 #include <memory/alignment.hpp>
+#include <memory/layout_error.hpp>
 
 namespace memory {
     // ── `layout` Definition ─────────────────────────────────────────────────
@@ -30,7 +32,9 @@ namespace memory {
         // ── Static Methods (Private) ────────────────────────────────────────
         [[nodiscard]]
         static constexpr auto max_size() noexcept -> std::size_t {
-            return std::numeric_limits<std::size_t>::max();
+            return static_cast<std::size_t>(
+                std::numeric_limits<std::ptrdiff_t>::max()
+            );
         }
 
         [[nodiscard]]
@@ -70,11 +74,9 @@ namespace memory {
         [[nodiscard]] static constexpr auto from_size_align(
             const std::size_t size,
             const alignment align
-        ) noexcept -> std::expected<layout, std::error_code> {
+        ) noexcept -> std::expected<layout, layout_error> {
             if (size > max_size_for_alignment(align)) [[unlikely]] {
-                return std::unexpected(
-                    std::make_error_code(std::errc::value_too_large)
-                );
+                return std::unexpected(layout_error::size_overflow);
             }
             
             return layout{size, align};
@@ -93,7 +95,7 @@ namespace memory {
         static consteval auto of() noexcept -> layout {
             return layout{
                 sizeof(T),
-                alignment::unchecked_construct(sizeof(T))
+                alignment::unchecked_construct(alignof(T))
             };
         }
      
@@ -101,14 +103,12 @@ namespace memory {
         [[nodiscard]]
         static constexpr auto array(
             const std::size_t size
-        ) noexcept -> std::expected<layout, std::error_code> {
+        ) noexcept -> std::expected<layout, layout_error> {
             constexpr std::size_t stride = sizeof(T);
             constexpr auto align = alignment::unchecked_construct(alignof(T));
 
             if (size > max_size_for_alignment(align) / stride) {
-                return std::unexpected(
-                    std::make_error_code(std::errc::value_too_large)
-                );
+                return std::unexpected(layout_error::size_overflow);
             }
 
             return layout{stride * size, align};
@@ -133,7 +133,7 @@ namespace memory {
 
         [[nodiscard]] constexpr auto align_to(
             const alignment new_align
-        ) const noexcept -> std::expected<layout, std::error_code> {
+        ) const noexcept -> std::expected<layout, layout_error> {
             return from_size_align(this->sz, std::max(this->align, new_align));
         }
 
@@ -157,16 +157,14 @@ namespace memory {
             const std::size_t size
         ) const noexcept -> std::expected<
             std::pair<layout, std::size_t>,
-            std::error_code
+            layout_error
         > {
             const std::size_t stride = this->pad_to_align().sz;
             if (
                 stride != 0 &&
                 size > max_size_for_alignment(this->align) / stride
             ) [[unlikely]] {
-                return std::unexpected(
-                    std::make_error_code(std::errc::value_too_large)
-                );
+                return std::unexpected(layout_error::size_overflow);
             }
             return std::pair{layout{stride * size, this->align}, stride};
         }
@@ -176,7 +174,7 @@ namespace memory {
             const layout next
         ) const noexcept -> std::expected<
             std::pair<layout, std::size_t>,
-            std::error_code
+            layout_error
         > {
             const auto new_align = alignment::unchecked_construct(
                 std::max(this->align.value(), next.align.value())
@@ -184,9 +182,7 @@ namespace memory {
             const std::size_t offset = this->sz + padding_needed_for(next.align);
             const std::size_t limit = max_size_for_alignment(new_align);
             if (offset > limit || next.sz > limit - offset) [[unlikely]] {
-                return std::unexpected(
-                    std::make_error_code(std::errc::value_too_large)
-                );
+                return std::unexpected(layout_error::size_overflow);
             }
             return std::pair{layout{offset + next.sz, new_align}, offset};
         }
@@ -194,14 +190,12 @@ namespace memory {
         [[nodiscard]]
         constexpr auto repeat_packed(
             const std::size_t size
-        ) const noexcept -> std::expected<layout, std::error_code> {
+        ) const noexcept -> std::expected<layout, layout_error> {
             if (
                 this->sz != 0 &&
                 size > max_size_for_alignment(this->align) / this->sz
             ) [[unlikely]] {
-                return std::unexpected(
-                    std::make_error_code(std::errc::value_too_large)
-                );
+                return std::unexpected(layout_error::size_overflow);
             }
 
             return layout{this->sz * size, this->align};
@@ -210,11 +204,9 @@ namespace memory {
         [[nodiscard]]
         constexpr auto extend_packed(
             const layout next
-        ) const noexcept -> std::expected<layout, std::error_code> {
+        ) const noexcept -> std::expected<layout, layout_error> {
             if (next.size() > max_size() - this->sz) [[unlikely]] {
-                return std::unexpected(
-                    std::make_error_code(std::errc::value_too_large)
-                );
+                return std::unexpected(layout_error::size_overflow);
             }
             return from_size_align(this->sz + next.sz, this->align);
         }
