@@ -1,179 +1,225 @@
-#pragma once
-// A C++23 port of Rust's core::alloc::Layout.
-//
-// Invariants (same as Rust):
-//   * align is a nonzero power of two
-//   * size, rounded up to a multiple of align, does not exceed PTRDIFF_MAX
-//     (Rust's isize::MAX)
-// Every layout that is not built with from_size_align_unchecked satisfies
-// both. The constructor is private, so nothing else can break them.
+#ifndef MEMORY_LAYOUT_HPP
+#define MEMORY_LAYOUT_HPP
 
 // ISO C Includes
-#include <cassert>
 #include <cstddef>
-#include <cstdint>
 
 // ISO C++ Includes
-#include <algorithm>
-#include <bit>
 #include <expected>
 #include <limits>
-#include <new>
-#include <utility>
+#include <system_error>
 
 // Local Includes
 #include <memory/alignment.hpp>
+#include <memory/layout_error.hpp>
 
-namespace collections {
+namespace memory {
+    // ── `layout` Definition ─────────────────────────────────────────────────
+    class layout {
+    private:
+        // ── Fields ──────────────────────────────────────────────────────────
+        std::size_t sz;
+        
+        alignment align;
 
-// Rust's LayoutError is opaque. Here it also says why it failed.
-struct layout_error {
-    enum class kind : std::uint8_t { invalid_alignment, size_overflow };
-    kind reason;
+        // ── Constructors (Private) ──────────────────────────────────────────
+        constexpr layout(
+            const std::size_t size,
+            const alignment align
+        ) noexcept : sz(size), align(align) {}
 
-    friend constexpr bool operator==(layout_error, layout_error) noexcept = default;
-};
+        // ── Static Methods (Private) ────────────────────────────────────────
+        [[nodiscard]]
+        static constexpr auto max_size() noexcept -> std::size_t {
+            return std::numeric_limits<std::size_t>::max();
+        }
 
-class layout {
-public:
-    using result = std::expected<layout, layout_error>;
-    using result_with_offset = std::expected<std::pair<layout, std::size_t>, layout_error>;
+        [[nodiscard]]
+        static constexpr auto max_size_for_alignment(
+            const alignment align
+        ) noexcept -> std::size_t {
+            return max_size() + 1 - align.value();
+        }
 
-    // Rust's isize::MAX.
-    static constexpr std::size_t max_size =
-        static_cast<std::size_t>(std::numeric_limits<std::ptrdiff_t>::max());
+        [[nodiscard]]
+        static constexpr auto round_up(
+            const std::size_t value,
+            const std::size_t align
+        ) noexcept -> std::size_t {
+            return (value + align - 1) & ~(align - 1);
+        }
 
-    // ---- constructors -----------------------------------------------------
+    public:
+        // ── Constructors (Public) ───────────────────────────────────────────
+        constexpr layout() noexcept = delete;
 
-    // Layout::from_size_align
-    [[nodiscard]] static constexpr result from_size_align(std::size_t size,
-                                                          std::size_t align) noexcept {
-        if (!std::has_single_bit(align))
-            return std::unexpected(layout_error{layout_error::kind::invalid_alignment});
-        if (size > max_size_for_align(align))
-            return std::unexpected(layout_error{layout_error::kind::size_overflow});
-        return layout{size, align};
-    }
+        constexpr layout(const layout&) noexcept = default;
 
-    // Layout::from_size_align_unchecked. The caller must uphold the
-    // invariants. Debug builds check them, the way Rust's debug assertions do.
-    [[nodiscard]] static constexpr layout from_size_align_unchecked(std::size_t size,
-                                                                    std::size_t align) noexcept {
-        assert(std::has_single_bit(align) && size <= max_size_for_align(align));
-        return layout{size, align};
-    }
+        constexpr layout(layout&&) noexcept = default;
 
-    // Layout::new::<T>(). `new` is a keyword in C++, so this is named of<T>().
-    template <class T>
-    [[nodiscard]] static consteval layout of() noexcept {
-        return layout{sizeof(T), alignof(T)};
-    }
+        // ── Operators ───────────────────────────────────────────────────────
+        constexpr auto operator=(const layout&) noexcept -> layout& = default;
 
-    // Layout::for_value. C++ has no DSTs, so this is the same as of<T>().
-    template <class T>
-    [[nodiscard]] static constexpr layout for_value(const T&) noexcept {
-        return of<T>();
-    }
+        constexpr auto operator=(layout&&) noexcept -> layout& = default;
 
-    // Layout::array::<T>(n)
-    template <class T>
-    [[nodiscard]] static constexpr result array(std::size_t n) noexcept {
-        // In C++ sizeof(T) >= 1 and is always a multiple of alignof(T),
-        // so the stride is sizeof(T) and there is no division by zero.
-        constexpr std::size_t stride = sizeof(T);
-        if (n > max_size_for_align(alignof(T)) / stride)
-            return std::unexpected(layout_error{layout_error::kind::size_overflow});
-        return layout{stride * n, alignof(T)};
-    }
+        friend constexpr auto operator==(
+            const layout&,
+            const layout&
+        ) noexcept -> bool = default;
+        
+        // ── Static Methods (Public) ─────────────────────────────────────────
+        [[nodiscard]] static constexpr auto from_size_align(
+            const std::size_t size,
+            const alignment align
+        ) noexcept -> std::expected<layout, std::error_code> {
+            if (size > max_size_for_alignment(align)) [[unlikely]] {
+                return std::unexpected(
+                    std::make_error_code(std::errc::value_too_large)
+                );
+            }
+            
+            return layout{size, align};
+        }
 
-    // ---- accessors --------------------------------------------------------
+        [[nodiscard]]
+        static constexpr auto from_size_align_unchecked(
+            const std::size_t size,
+            const alignment align
+        ) noexcept -> layout {
+            return layout{size, align};
+        }
 
-    [[nodiscard]] constexpr std::size_t size() const noexcept { return size_; }
-    [[nodiscard]] constexpr std::size_t align() const noexcept { return align_; }
+        template<typename T>
+        [[nodiscard]]
+        static consteval auto of() noexcept -> layout {
+            return layout{
+                sizeof(T),
+                alignment::unchecked_construct(sizeof(T))
+            };
+        }
+     
+        template<typename T>
+        [[nodiscard]]
+        static constexpr auto array(
+            const std::size_t size
+        ) noexcept -> std::expected<layout, std::error_code> {
+            constexpr std::size_t stride = sizeof(T);
+            constexpr auto align = alignment::unchecked_construct(alignof(T));
 
-    // For passing to ::operator new(size, std::align_val_t).
-    [[nodiscard]] constexpr std::align_val_t align_val() const noexcept {
-        return static_cast<std::align_val_t>(align_);
-    }
+            if (size > max_size_for_alignment(align) / stride) {
+                return std::unexpected(
+                    std::make_error_code(std::errc::value_too_large)
+                );
+            }
 
-    // Layout::dangling(): a non-null, well-aligned pointer that must never
-    // be dereferenced. Not constexpr because it needs reinterpret_cast.
-    [[nodiscard]] std::byte* dangling() const noexcept {
-        return reinterpret_cast<std::byte*>(align_);
-    }
+            return layout{stride * size, align};
+        }
+        
+        // ── Methods ───────────────────────────────────────────────────────── 
+        [[nodiscard]]
+        constexpr auto size() const noexcept -> std::size_t {
+            return this->sz;
+        }
 
-    // ---- transformations --------------------------------------------------
+        [[nodiscard]]
+        constexpr auto get_alignment() const noexcept -> alignment {
+            return this->align;
+        }
 
-    // Layout::align_to
-    [[nodiscard]] constexpr result align_to(std::size_t align) const noexcept {
-        if (!std::has_single_bit(align))
-            return std::unexpected(layout_error{layout_error::kind::invalid_alignment});
-        return from_size_align(size_, std::max(align_, align));
-    }
+        [[nodiscard]]
+        auto dangling() const noexcept -> std::byte* {
+            return reinterpret_cast<std::byte*>(this->align.value());
+        }
 
-    // Layout::padding_needed_for (unstable in Rust). align must be a power of two.
-    [[nodiscard]] constexpr std::size_t padding_needed_for(std::size_t align) const noexcept {
-        assert(std::has_single_bit(align));
-        return round_up(size_, align) - size_;
-    }
 
-    // Layout::pad_to_align. It cannot overflow because of the invariant.
-    [[nodiscard]] constexpr layout pad_to_align() const noexcept {
-        return layout{round_up(size_, align_), align_};
-    }
+        [[nodiscard]] constexpr auto align_to(
+            const alignment new_align
+        ) const noexcept -> std::expected<layout, std::error_code> {
+            return from_size_align(this->sz, std::max(this->align, new_align));
+        }
 
-    // Layout::repeat. Returns {layout of n elements, stride between them}.
-    [[nodiscard]] constexpr result_with_offset repeat(std::size_t n) const noexcept {
-        const std::size_t stride = pad_to_align().size_;
-        if (stride != 0 && n > max_size_for_align(align_) / stride)
-            return std::unexpected(layout_error{layout_error::kind::size_overflow});
-        return std::pair{layout{stride * n, align_}, stride};
-    }
+        [[nodiscard]]
+        constexpr auto padding_needed_for(
+            const alignment align
+        ) const noexcept -> std::size_t {
+            return round_up(this->sz, align.value()) - this->sz;
+        }
 
-    // Layout::extend. Appends `next` with C-style padding.
-    // Returns {combined layout, offset of next}. The result is NOT padded
-    // at the end. Call pad_to_align() on it, as Rust requires for repr(C).
-    [[nodiscard]] constexpr result_with_offset extend(layout next) const noexcept {
-        const std::size_t new_align = std::max(align_, next.align_);
-        const std::size_t offset = size_ + padding_needed_for(next.align_);
-        const std::size_t limit = max_size_for_align(new_align);
-        if (offset > limit || next.size_ > limit - offset)
-            return std::unexpected(layout_error{layout_error::kind::size_overflow});
-        return std::pair{layout{offset + next.size_, new_align}, offset};
-    }
+        [[nodiscard]]
+        constexpr auto pad_to_align() const noexcept -> layout {
+            return layout{
+                round_up(this->sz, this->align.value()),
+                this->align
+            };
+        }
 
-    // Layout::repeat_packed (unstable). No padding between elements.
-    [[nodiscard]] constexpr result repeat_packed(std::size_t n) const noexcept {
-        if (size_ != 0 && n > max_size_for_align(align_) / size_)
-            return std::unexpected(layout_error{layout_error::kind::size_overflow});
-        return layout{size_ * n, align_};
-    }
+        [[nodiscard]]
+        constexpr auto repeat(
+            const std::size_t size
+        ) const noexcept -> std::expected<
+            std::pair<layout, std::size_t>,
+            std::error_code
+        > {
+            const std::size_t stride = this->pad_to_align().sz;
+            if (
+                stride != 0 &&
+                size > max_size_for_alignment(this->align) / stride
+            ) [[unlikely]] {
+                return std::unexpected(
+                    std::make_error_code(std::errc::value_too_large)
+                );
+            }
+            return std::pair{layout{stride * size, this->align}, stride};
+        }
 
-    // Layout::extend_packed (unstable). No padding, keeps self's alignment.
-    [[nodiscard]] constexpr result extend_packed(layout next) const noexcept {
-        if (next.size_ > max_size - size_)
-            return std::unexpected(layout_error{layout_error::kind::size_overflow});
-        return from_size_align(size_ + next.size_, align_);
-    }
+        [[nodiscard]]
+        constexpr auto extend(
+            const layout next
+        ) const noexcept -> std::expected<
+            std::pair<layout, std::size_t>,
+            std::error_code
+        > {
+            const auto new_align = alignment::unchecked_construct(
+                std::max(this->align.value(), next.align.value())
+            );
+            const std::size_t offset = this->sz + padding_needed_for(next.align);
+            const std::size_t limit = max_size_for_alignment(new_align);
+            if (offset > limit || next.sz > limit - offset) [[unlikely]] {
+                return std::unexpected(
+                    std::make_error_code(std::errc::value_too_large)
+                );
+            }
+            return std::pair{layout{offset + next.sz, new_align}, offset};
+        }
 
-    friend constexpr bool operator==(const layout&, const layout&) noexcept = default;
+        [[nodiscard]]
+        constexpr auto repeat_packed(
+            const std::size_t size
+        ) const noexcept -> std::expected<layout, std::error_code> {
+            if (
+                this->sz != 0 &&
+                size > max_size_for_alignment(this->align) / this->sz
+            ) [[unlikely]] {
+                return std::unexpected(
+                    std::make_error_code(std::errc::value_too_large)
+                );
+            }
 
-private:
-    constexpr layout(std::size_t size, std::size_t align) noexcept
-        : size_{size}, align_{align} {}
+            return layout{this->sz * size, this->align};
+        }
 
-    // The largest size whose round-up to `align` still fits in PTRDIFF_MAX.
-    // PTRDIFF_MAX + 1 is a multiple of every valid alignment, so this is exact.
-    static constexpr std::size_t max_size_for_align(std::size_t align) noexcept {
-        return max_size - (align - 1);
-    }
+        [[nodiscard]]
+        constexpr auto extend_packed(
+            const layout next
+        ) const noexcept -> std::expected<layout, std::error_code> {
+            if (next.size() > max_size() - this->sz) [[unlikely]] {
+                return std::unexpected(
+                    std::make_error_code(std::errc::value_too_large)
+                );
+            }
+            return from_size_align(this->sz + next.sz, this->align);
+        }
+    };
+} // namespace memory
 
-    static constexpr std::size_t round_up(std::size_t n, std::size_t align) noexcept {
-        return (n + align - 1) & ~(align - 1);
-    }
-
-    std::size_t size_;
-    std::size_t align_;
-};
-
-} // namespace collections
+#endif // #ifndef MEMORY_LAYOUT_HPP
