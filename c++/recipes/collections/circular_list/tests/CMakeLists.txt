@@ -1,0 +1,38 @@
+# ── Google Test ──────────────────────────────────────────────────────────────
+include(GoogleTest)
+
+# ───────────────────────────────────────────────────────────────────────────── 
+# Target: circular_list_test
+# Alias: collections::circular_list_test
+# Type: Executable
+# Dependencies: GTest::gtest_main,
+#               GTest::gmock_main,
+#               collections::circular_list_headers
+# ─────────────────────────────────────────────────────────────────────────────
+# Target definition
+add_executable(circular_list_test)
+
+# Target alias
+add_executable(collections::circular_list_test
+    ALIAS circular_list_test
+)
+
+# Target sources
+target_sources(circular_list_test
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/circular_list_test.cpp
+)
+
+# Target dependencies
+target_link_libraries(circular_list_test
+    PRIVATE
+        collections::circular_list_headers
+        GTest::gtest_main
+        GTest::gmock_main
+)
+
+# Register every Google Test case with CTest. Discovery runs when the tests
+# run, in the same environment, so shared libraries from Conan are found.
+gtest_discover_tests(circular_list_test
+    DISCOVERY_MODE PRE_TEST
+)
