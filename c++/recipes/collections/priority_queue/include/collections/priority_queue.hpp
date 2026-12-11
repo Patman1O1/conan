@@ -1,0 +1,4 @@
+#ifndef PRIORITY_QUEUE_HPP
+#define PRIORITY_QUEUE_HPP
+
+#endif // #ifndef PRIORITY_QUEUE_HPP
