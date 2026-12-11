@@ -15,11 +15,11 @@ add_executable(btree_tests)
 
 # Target alias
 add_executable(collections::btree_tests
-    ALIAS btree_test
+    ALIAS btree_tests
 )
 
 # Target sources
-target_sources(btree_test
+target_sources(btree_tests
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/btree_tests.cpp
 )
@@ -118,7 +118,7 @@ add_executable(collections::detail::btree::node_base_tests
 )
 
 # Target sources
-target_sources(node_base_test
+target_sources(node_base_tests
         PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}/node_base_tests.cpp
 )
@@ -184,7 +184,7 @@ add_executable(collections::detail::btree::node_tests
 )
 
 # Target sources
-target_sources(node_test
+target_sources(node_tests
         PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}/node_tests.cpp
 )
