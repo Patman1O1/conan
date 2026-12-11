@@ -1,0 +1,4 @@
+#ifndef INPLACE_VECTOR_HPP
+#define INPLACE_VECTOR_HPP
+
+#endif // #ifndef INPLACE_VECTOR_HPP

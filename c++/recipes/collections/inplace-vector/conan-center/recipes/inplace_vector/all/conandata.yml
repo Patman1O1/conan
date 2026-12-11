@@ -1,0 +1,6 @@
+sources:
+  "0.2.0":
+    # TODO: point this at the released source archive of 0.2.0
+    # and replace the sha256 with that archive's checksum (`sha256sum <file>`).
+    url: "https://github.com/OWNER/inplace_vector/archive/refs/tags/v0.2.0.tar.gz"
+    sha256: "________________________________________________________________"
