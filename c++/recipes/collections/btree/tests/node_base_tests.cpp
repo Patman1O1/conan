@@ -26,6 +26,19 @@ namespace collections::detail::btree::node_base_testing {
         class static_method_tests : public ::testing::Test {};
 
         class method_tests : public ::testing::Test {};
+
+        // ── Constants ─────────────────────────────────────────────────────── 
+        const auto parent_node = reinterpret_cast<struct node_base*>(
+            0x746e65726170
+        );
+
+        const auto left_node = reinterpret_cast<struct node_base*>(
+            0x7466656c
+        );
+
+        const auto right_node = reinterpret_cast<struct node_base*>(
+            0x7468676972
+        );
     } // namespace
 
     // ── Constructor Tests ───────────────────────────────────────────────────
@@ -75,23 +88,12 @@ namespace collections::detail::btree::node_base_testing {
     }
 
     TEST_F(constructor_tests, value_constructor__initializes_fields) {
-        const auto parent = reinterpret_cast<struct node_base*>(
-            std::uintptr_t{0x746e65726170}
-        );
+       
+        const struct node_base node = {parent_node, left_node, right_node};
 
-        const auto left = reinterpret_cast<struct node_base*>(
-            std::uintptr_t{0x7466656c}
-        );
-
-        const auto right = reinterpret_cast<struct node_base*>(
-            std::uintptr_t{0x7468676972}
-        );
-
-        const struct node_base node = {parent, left, right};
-
-        EXPECT_EQ(node.parent, parent);
-        EXPECT_EQ(node.left, left);
-        EXPECT_EQ(node.right, right);
+        EXPECT_EQ(node.parent, parent_node);
+        EXPECT_EQ(node.left, left_node);
+        EXPECT_EQ(node.right, right_node);
     }
 
     TEST_F(constructor_tests, copy_constructor__is_trivial) {
@@ -163,20 +165,20 @@ namespace collections::detail::btree::node_base_testing {
 
     // ── Operator Tests ──────────────────────────────────────────────────────
     TEST_F(operator_tests, copy_assignment__is_trivial) {
-        static_assert(std::is_trivially_copy_assignable_v<struct node_base*>);
+        static_assert(std::is_trivially_copy_assignable_v<struct node_base>);
         
         SUCCEED();
     }
 
     TEST_F(operator_tests, copy_assignment__is_assignable) {
-        static_assert(std::is_copy_assignable_v<struct node_base*>);
+        static_assert(std::is_copy_assignable_v<struct node_base>);
         
         SUCCEED();
     }
 
     TEST_F(operator_tests, copy_assignment__is_nothrow) {
         static_assert(
-            std::is_nothrow_copy_assignable_v<struct node_base*>
+            std::is_nothrow_copy_assignable_v<struct node_base>
         );
         
         SUCCEED();
@@ -184,7 +186,7 @@ namespace collections::detail::btree::node_base_testing {
 
     TEST_F(operator_tests, move_assignment__is_trivial) {
         static_assert(
-            std::is_trivially_move_assignable_v<struct node_base*>
+            std::is_trivially_move_assignable_v<struct node_base>
         );
         
         SUCCEED();
@@ -192,7 +194,7 @@ namespace collections::detail::btree::node_base_testing {
 
     TEST_F(operator_tests, move_assignment__is_assignable) {
         static_assert(
-            std::is_move_assignable_v<struct node_base*>
+            std::is_move_assignable_v<struct node_base>
         );
         
         SUCCEED();
@@ -200,8 +202,36 @@ namespace collections::detail::btree::node_base_testing {
 
     TEST_F(operator_tests, move_assignment__is_nothrow) {
         static_assert(
-            std::is_nothrow_move_assignable_v<struct node_base*>
+            std::is_nothrow_move_assignable_v<struct node_base>
         );
+        
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, comparison__true_case) {
+        static_assert(
+            node_base{nullptr, nullptr, nullptr} ==
+            node_base{nullptr, nullptr, nullptr}
+        );
+
+        EXPECT_EQ(
+            node_base(parent_node, nullptr, nullptr),
+            node_base(parent_node, nullptr, nullptr)
+        );
+
+        EXPECT_EQ(
+            node_base(nullptr, left_node, nullptr),
+            node_base(nullptr, left_node, nullptr)
+        );
+
+        EXPECT_EQ(
+            node_base(nullptr, nullptr, right_node),
+            node_base(nullptr, nullptr, right_node)
+        );
+
+    }
+
+    TEST_F(operator_tests, comparison__false_cases) {
         
         SUCCEED();
     }
