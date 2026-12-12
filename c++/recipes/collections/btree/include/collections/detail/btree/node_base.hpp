@@ -46,9 +46,10 @@ namespace collections::detail::btree {
 
         // TODO: Need to test
         [[nodiscard]]
-        constexpr auto operator==(
+        friend constexpr auto operator==(
+            const struct node_base&,
             const struct node_base&
-        ) const noexcept -> bool = default;
+        ) noexcept -> bool = default;
 
         // ── Static Methods ──────────────────────────────────────────────────
         // TODO: Need to test
@@ -132,25 +133,25 @@ namespace collections::detail::btree {
         // TODO: Need to test
         [[nodiscard]]
         constexpr auto is_left() const noexcept -> bool {
-            return !this->is_root() && *this == *this->parent->left;
+            return !this->is_root() && this == this->parent->left;
         }
 
         // TODO: Need to test
         [[nodiscard]]
         constexpr auto is_right() const noexcept -> bool {
-            return !this->is_root() && *this == *this->parent->right;
+            return !this->is_root() && this == this->parent->right;
         }
 
         // TODO: Need to test
         [[nodiscard]]
         constexpr auto has_left() const noexcept -> bool {
-            return this->left == nullptr;
+            return this->left != nullptr;
         }
 
         // TODO: Need to test
         [[nodiscard]]
         constexpr auto has_right() const noexcept -> bool {
-            return this->right == nullptr;
+            return this->right != nullptr;
         }
     };
 } // namespace collections::detail::btree
