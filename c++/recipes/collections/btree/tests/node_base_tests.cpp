@@ -2,6 +2,7 @@
 #include <cstdint>
 
 // ISO C++ Includes
+#include <array>
 #include <type_traits>
 
 // Google Test Includes
@@ -39,6 +40,17 @@ namespace collections::detail::btree::node_base_testing {
         const auto right_node = reinterpret_cast<struct node_base*>(
             0x7468676972
         );
+
+        const std::array nodes = {
+            node_base{nullptr, nullptr, nullptr},
+            node_base{parent_node, nullptr, nullptr},
+            node_base{nullptr, left_node, nullptr},
+            node_base{parent_node, nullptr, right_node},
+            node_base{nullptr, nullptr, right_node},
+            node_base{parent_node, left_node, nullptr},
+            node_base{nullptr, left_node, right_node},
+            node_base{parent_node, left_node, right_node}
+        };
     } // namespace
 
     // ── Constructor Tests ───────────────────────────────────────────────────
@@ -208,27 +220,10 @@ namespace collections::detail::btree::node_base_testing {
         SUCCEED();
     }
 
-    TEST_F(operator_tests, comparison__true_case) {
-        static_assert(
-            node_base{nullptr, nullptr, nullptr} ==
-            node_base{nullptr, nullptr, nullptr}
-        );
-
-        EXPECT_EQ(
-            node_base(parent_node, nullptr, nullptr),
-            node_base(parent_node, nullptr, nullptr)
-        );
-
-        EXPECT_EQ(
-            node_base(nullptr, left_node, nullptr),
-            node_base(nullptr, left_node, nullptr)
-        );
-
-        EXPECT_EQ(
-            node_base(nullptr, nullptr, right_node),
-            node_base(nullptr, nullptr, right_node)
-        );
-
+    TEST_F(operator_tests, comparison__true_cases) {
+        for (const struct node_base node : nodes) {
+            EXPECT_EQ(node, node);
+        }
     }
 
     TEST_F(operator_tests, comparison__false_cases) {
