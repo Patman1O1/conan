@@ -54,13 +54,13 @@ add_executable(collections::detail::btree::const_iterator_tests
 )
 
 # Target sources
-target_sources(btree_tests
+target_sources(const_iterator_tests
     PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/btree_tests.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/const_iterator_tests.cpp
 )
 
 # Target dependencies
-target_link_libraries(btree_tests
+target_link_libraries(const_iterator_tests
     PRIVATE
         collections::btree_headers
         GTest::gtest_main
@@ -69,7 +69,7 @@ target_link_libraries(btree_tests
 
 # Register every Google Test case with CTest. Discovery runs when the tests
 # run, in the same environment, so shared libraries from Conan are found.
-gtest_discover_tests(btree_tests
+gtest_discover_tests(const_iterator_tests
     DISCOVERY_MODE PRE_TEST
 )
 
