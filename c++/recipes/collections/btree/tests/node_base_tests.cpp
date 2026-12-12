@@ -1,4 +1,5 @@
 // ISO C Includes
+#include <cstdint>
 
 // ISO C++ Includes
 #include <type_traits>
@@ -58,6 +59,39 @@ namespace collections::detail::btree::node_base_testing {
         static_assert(node.right == nullptr);
 
         SUCCEED();
+    }
+
+    TEST_F(constructor_tests, value_constructor__is_constructible) {
+        static_assert(
+            std::is_constructible_v<
+                struct node_base,
+                struct node_base*,
+                struct node_base*,
+                struct node_base*
+            >
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, value_constructor__initializes_fields) {
+        const auto parent = reinterpret_cast<struct node_base*>(
+            std::uintptr_t{0x746e65726170}
+        );
+
+        const auto left = reinterpret_cast<struct node_base*>(
+            std::uintptr_t{0x7466656c}
+        );
+
+        const auto right = reinterpret_cast<struct node_base*>(
+            std::uintptr_t{0x7468676972}
+        );
+
+        const struct node_base node = {parent, left, right};
+
+        EXPECT_EQ(node.parent, parent);
+        EXPECT_EQ(node.left, left);
+        EXPECT_EQ(node.right, right);
     }
 
     // ── Destructor Tests ────────────────────────────────────────────────────
