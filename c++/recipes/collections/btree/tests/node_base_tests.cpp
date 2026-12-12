@@ -209,4 +209,19 @@ namespace collections::detail::btree::node_base_testing {
     // ── Static Method Tests ─────────────────────────────────────────────────
 
     // ── Method Tests ────────────────────────────────────────────────────────
+    TEST_F(method_tests, is_root__true_case) {
+        constexpr struct node_base root;
+        static_assert(root.is_root());
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, is_root__false_case) {
+        auto root = reinterpret_cast<struct node_base*>(
+            std::uintptr_t{0x400000}
+        );
+        const struct node_base node{root, nullptr, nullptr};
+
+        EXPECT_FALSE(node.is_root());
+    }
 } // namespace collections::detail::btree::node_base_testing 
