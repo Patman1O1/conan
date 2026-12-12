@@ -118,6 +118,30 @@ namespace collections::detail::btree::node_base_testing {
         SUCCEED();
     }
 
+    TEST_F(constructor_tests, move_constructor__is_trivial) {
+        static_assert(
+            std::is_trivially_move_constructible_v<struct node_base*>
+        );
+        
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, move_constructor__is_constructible) {
+        static_assert(
+            std::is_move_constructible_v<struct node_base*>
+        );
+        
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, move_constructor__is_nothrow) {
+        static_assert(
+            std::is_nothrow_move_constructible_v<struct node_base*>
+        );
+        
+        SUCCEED();
+    }
+
 
     // ── Destructor Tests ────────────────────────────────────────────────────
 
