@@ -18,35 +18,28 @@ namespace collections::detail::btree {
         struct node_base* right;
 
         // ── Constructors ────────────────────────────────────────────────────
-        // TODO: Need to test
         constexpr node_base() noexcept : parent(nullptr),
                                          left(nullptr),
                                          right(nullptr) {}
         
-        // TODO: Need to test
         constexpr node_base(
             struct node_base* const parent,
             struct node_base* const left,
             struct node_base* const right
         ) noexcept : parent(parent), left(left), right(right) {}
 
-        // TODO: Need to test
         constexpr node_base(const struct node_base&) noexcept = default;
 
-        // TODO: Need to test
         constexpr node_base(struct node_base&&) noexcept = default;
 
         // ── Destructor ──────────────────────────────────────────────────────
-        // TODO: Need to test
         constexpr ~node_base() noexcept = default;
 
         // ── Operators ───────────────────────────────────────────────────────
-        // TODO: Need to test
         constexpr auto operator=(
             const struct node_base&
         ) noexcept -> struct node_base& = default;
 
-        // TODO: Need to test
         constexpr auto operator=(
             struct node_base&&
         ) noexcept -> struct node_base& = default;
