@@ -94,6 +94,31 @@ namespace collections::detail::btree::node_base_testing {
         EXPECT_EQ(node.right, right);
     }
 
+    TEST_F(constructor_tests, copy_constructor__is_trivial) {
+        static_assert(
+            std::is_trivially_copy_constructible_v<struct node_base*>
+        );
+        
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, copy_constructor__is_constructible) {
+        static_assert(
+            std::is_copy_constructible_v<struct node_base*>
+        );
+        
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, copy_constructor__is_nothrow) {
+        static_assert(
+            std::is_nothrow_copy_constructible_v<struct node_base*>
+        );
+        
+        SUCCEED();
+    }
+
+
     // ── Destructor Tests ────────────────────────────────────────────────────
 
     // ── Operator Tests ──────────────────────────────────────────────────────
