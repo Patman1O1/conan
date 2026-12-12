@@ -162,6 +162,49 @@ namespace collections::detail::btree::node_base_testing {
     }
 
     // ── Operator Tests ──────────────────────────────────────────────────────
+    TEST_F(operator_tests, copy_assignment__is_trivial) {
+        static_assert(std::is_trivially_copy_assignable_v<struct node_base*>);
+        
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, copy_assignment__is_assignable) {
+        static_assert(std::is_copy_assignable_v<struct node_base*>);
+        
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, copy_assignment__is_nothrow) {
+        static_assert(
+            std::is_nothrow_copy_assignable_v<struct node_base*>
+        );
+        
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, move_assignment__is_trivial) {
+        static_assert(
+            std::is_trivially_move_assignable_v<struct node_base*>
+        );
+        
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, move_assignment__is_assignable) {
+        static_assert(
+            std::is_move_assignable_v<struct node_base*>
+        );
+        
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, move_assignment__is_nothrow) {
+        static_assert(
+            std::is_nothrow_move_assignable_v<struct node_base*>
+        );
+        
+        SUCCEED();
+    }
 
     // ── Static Method Tests ─────────────────────────────────────────────────
 
