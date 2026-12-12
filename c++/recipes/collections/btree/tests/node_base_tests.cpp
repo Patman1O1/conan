@@ -1,6 +1,7 @@
 // ISO C Includes
 
 // ISO C++ Includes
+#include <type_traits>
 
 // Google Test Includes
 #include <gtest/gtest.h>
@@ -10,13 +11,60 @@
 #include "collections/detail/btree/node_base.hpp"
 
 namespace collections::detail::btree::node_base_testing {
+    // ── Using Declarations ──────────────────────────────────────────────────
+    using collections::detail::btree::node_base;
+
     namespace {
+        // ── Test Fixtures ───────────────────────────────────────────────────
         class constructor_tests : public ::testing::Test {};
         
         class destructor_tests : public ::testing::Test {};
 
         class operator_tests : public ::testing::Test {};
 
+        class static_method_tests : public ::testing::Test {};
+
         class method_tests : public ::testing::Test {};
     } // namespace
+
+    // ── Constructor Tests ───────────────────────────────────────────────────
+    TEST_F(constructor_tests, default_constructor__is_not_trivial) {
+        static_assert(
+            !std::is_trivially_default_constructible_v<struct node_base>
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, default_constructor__is_constructible) {
+        static_assert(std::is_default_constructible_v<struct node_base>);
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, default_constructor__is_nothrow) {
+        static_assert(
+            std::is_nothrow_default_constructible_v<struct node_base>
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, default_constructor__initializes_fields) {
+        constexpr struct node_base node{};
+
+        static_assert(node.parent == nullptr);
+        static_assert(node.left == nullptr);
+        static_assert(node.right == nullptr);
+
+        SUCCEED();
+    }
+
+    // ── Destructor Tests ────────────────────────────────────────────────────
+
+    // ── Operator Tests ──────────────────────────────────────────────────────
+
+    // ── Static Method Tests ─────────────────────────────────────────────────
+
+    // ── Method Tests ────────────────────────────────────────────────────────
 } // namespace collections::detail::btree::node_base_testing 
