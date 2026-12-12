@@ -142,8 +142,24 @@ namespace collections::detail::btree::node_base_testing {
         SUCCEED();
     }
 
-
     // ── Destructor Tests ────────────────────────────────────────────────────
+    TEST_F(destructor_tests, is_trivial) {
+        static_assert(std::is_trivially_destructible_v<struct node_base*>);
+        
+        SUCCEED();
+    }
+
+    TEST_F(destructor_tests, is_destructible) {
+        static_assert(std::is_destructible_v<struct node_base*>);
+        
+        SUCCEED();
+    }
+
+    TEST_F(destructor_tests, is_nothrow) {
+        static_assert(std::is_nothrow_destructible_v<struct node_base*>);
+        
+        SUCCEED();
+    }
 
     // ── Operator Tests ──────────────────────────────────────────────────────
 
