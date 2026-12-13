@@ -30,7 +30,11 @@ namespace collections::detail::btree {
 
         constexpr node_base(const struct node_base&) noexcept = default;
 
-        constexpr node_base(struct node_base&&) noexcept = default;
+        constexpr node_base(
+            struct node_base&& other
+        ) noexcept : parent(std::exchange(other.parent, nullptr)),
+                     left(std::exchange(other.left, nullptr)),
+                     right(std::exchange(other.right, nullptr)) {}
 
         // ── Destructor ──────────────────────────────────────────────────────
         constexpr ~node_base() noexcept = default;
@@ -41,8 +45,17 @@ namespace collections::detail::btree {
         ) noexcept -> struct node_base& = default;
 
         constexpr auto operator=(
-            struct node_base&&
-        ) noexcept -> struct node_base& = default;
+            struct node_base&& other
+        ) noexcept -> struct node_base& {
+            if (this == &other) [[unlikely]] {
+                return *this;
+            }
+            
+            this->parent = std::exchange(other.parent, nullptr);
+            this->left = std::exchange(other.left, nullptr);
+            this->right = std::exchange(other.right, nullptr);
+            return *this;
+        }
 
         // TODO: Need to test
         [[nodiscard]]

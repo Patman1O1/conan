@@ -4,6 +4,8 @@
 // ISO C++ Includes
 #include <array>
 #include <type_traits>
+#include <stack>
+#include <queue>
 
 // Google Test Includes
 #include <gtest/gtest.h>
@@ -40,17 +42,6 @@ namespace collections::detail::btree::node_base_testing {
         const auto right_node = reinterpret_cast<struct node_base*>(
             0x7468676972
         );
-
-        const std::array nodes = {
-            node_base{nullptr, nullptr, nullptr},
-            node_base{parent_node, nullptr, nullptr},
-            node_base{nullptr, left_node, nullptr},
-            node_base{parent_node, nullptr, right_node},
-            node_base{nullptr, nullptr, right_node},
-            node_base{parent_node, left_node, nullptr},
-            node_base{nullptr, left_node, right_node},
-            node_base{parent_node, left_node, right_node}
-        };
     } // namespace
 
     // ── Constructor Tests ───────────────────────────────────────────────────
@@ -156,6 +147,18 @@ namespace collections::detail::btree::node_base_testing {
         SUCCEED();
     }
 
+    TEST_F(constructor_tests, move_constructor__exchanges) {
+        struct node_base src_node = {parent_node, left_node, right_node};
+        const struct node_base dst_node = std::move(src_node);
+
+        EXPECT_EQ(src_node.parent, nullptr);
+        EXPECT_EQ(src_node.left, nullptr);
+        EXPECT_EQ(src_node.right, nullptr);
+        EXPECT_EQ(dst_node.parent, parent_node);
+        EXPECT_EQ(dst_node.left, left_node);
+        EXPECT_EQ(dst_node.right, right_node);
+    }
+
     // ── Destructor Tests ────────────────────────────────────────────────────
     TEST_F(destructor_tests, is_trivial) {
         static_assert(std::is_trivially_destructible_v<struct node_base*>);
@@ -196,9 +199,9 @@ namespace collections::detail::btree::node_base_testing {
         SUCCEED();
     }
 
-    TEST_F(operator_tests, move_assignment__is_trivial) {
+    TEST_F(operator_tests, move_assignment__is_not_trivial) {
         static_assert(
-            std::is_trivially_move_assignable_v<struct node_base>
+            !std::is_trivially_move_assignable_v<struct node_base>
         );
         
         SUCCEED();
@@ -220,14 +223,39 @@ namespace collections::detail::btree::node_base_testing {
         SUCCEED();
     }
 
+    TEST_F(operator_tests, move_assignment__exchanges) {
+        struct node_base src_node = {parent_node, left_node, right_node};
+        struct node_base dst_node;
+
+        dst_node = std::move(src_node);
+
+        EXPECT_EQ(src_node.parent, nullptr);
+        EXPECT_EQ(src_node.left, nullptr);
+        EXPECT_EQ(src_node.right, nullptr);
+        EXPECT_EQ(dst_node.parent, parent_node);
+        EXPECT_EQ(dst_node.left, left_node);
+        EXPECT_EQ(dst_node.right, right_node);
+    }
+
     TEST_F(operator_tests, comparison__true_cases) {
+        const std::array nodes = {
+            node_base{nullptr, nullptr, nullptr},
+            node_base{parent_node, nullptr, nullptr},
+            node_base{nullptr, left_node, nullptr},
+            node_base{parent_node, nullptr, right_node},
+            node_base{nullptr, nullptr, right_node},
+            node_base{parent_node, left_node, nullptr},
+            node_base{nullptr, left_node, right_node},
+            node_base{parent_node, left_node, right_node}
+        };
         for (const struct node_base node : nodes) {
             EXPECT_EQ(node, node);
         }
     }
 
     TEST_F(operator_tests, comparison__false_cases) {
-        
+
+
         SUCCEED();
     }
 
