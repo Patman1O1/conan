@@ -223,6 +223,14 @@ namespace collections::detail::btree::node_base_testing {
         SUCCEED();
     }
 
+    TEST_F(operator_tests, move_assignment__self_movement) {
+        struct node_base node = {parent_node, left_node, right_node};
+        struct node_base& node_ref = node;
+        node = std::move(node_ref);
+
+        EXPECT_EQ(node, node);
+    }
+
     TEST_F(operator_tests, move_assignment__exchanges) {
         struct node_base src_node = {parent_node, left_node, right_node};
         struct node_base dst_node;
