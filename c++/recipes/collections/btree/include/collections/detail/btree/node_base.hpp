@@ -4,6 +4,7 @@
 // ISO C Includes
 
 // ISO C++ Includes
+#include <utility>
 
 // Local Includes
 
@@ -101,26 +102,26 @@ namespace collections::detail::btree {
         // TODO: Need to test
         [[nodiscard]]
         static constexpr auto inorder_successor(
-            struct node_base* node
+           const struct node_base* node
         ) noexcept -> struct node_base* {
-            // Case 1: The node has a right child. Return the leftmost 
+            // Case 1: The node has a right child. Return the leftmost
             // node relative to that right child.
             if (node->has_right()) {
                 return leftmost(node->right);
             }
 
             // Case 2: The node has no right child. Climb back up the tree
-            // until a node with a right child is encountered.
-            while (!node->is_root() && !node->has_right()) {
+            // until a node that is a right child is encountered.
+            while (node->is_right()) {
                 node = node->parent;
             }
-            return node;
+            return node->parent;
         }
         
         // TODO: Need to test
         [[nodiscard]]
         static constexpr auto inorder_predecessor(
-            struct node_base* node
+            const struct node_base* node
         ) noexcept -> struct node_base* {
             // Case 1: The node has a left child. Return the rightmost 
             // node relative to that left child.
@@ -130,10 +131,10 @@ namespace collections::detail::btree {
 
             // Case 2: The node has no left child. Climb back up the tree
             // until a node with a left child is encountered.
-            while (!node->is_root() && !node->has_left()) {
+            while (node->is_left()) {
                 node = node->parent;
             }
-            return node;
+            return node->parent;
         }
         
         // ── Methods ─────────────────────────────────────────────────────────
