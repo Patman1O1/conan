@@ -290,7 +290,7 @@ namespace collections::detail::btree::node_base_testing {
         struct node_base& node_ref = node;
         node = std::move(node_ref);
 
-        EXPECT_EQ(node, node);
+        EXPECT_EQ(node, node_ref);
     }
 
     TEST_F(operator_tests, move_assignment__exchanges) {
