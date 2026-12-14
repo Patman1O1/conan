@@ -266,7 +266,7 @@ add_executable(synth_three_way_fn_tests)
 
 # Target alias
 add_executable(collections::detail::btree::synth_three_way_fn_tests
-    ALIAS node_tests
+    ALIAS synth_three_way_fn_tests
 )
 
 # Target sources
