@@ -137,7 +137,6 @@ namespace collections::detail::btree {
         }
         
         // ── Methods ─────────────────────────────────────────────────────────
-        // TODO: Need to test
         [[nodiscard]]
         constexpr auto is_root() const noexcept -> bool {
             return this->parent == nullptr;
