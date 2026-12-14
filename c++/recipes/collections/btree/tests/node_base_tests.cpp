@@ -6,6 +6,7 @@
 #include <type_traits>
 #include <stack>
 #include <queue>
+#include <utility>
 
 // Google Test Includes
 #include <gtest/gtest.h>
@@ -54,17 +55,7 @@ namespace collections::detail::btree::node_base_testing {
             node_base{parent_node, left_node, right_node}
         };
 
-        // ── Helpers ─────────────────────────────────────────────────────────
-        // A complete tree of seven nodes, linked in place. Each node is named
-        // by its position in order, so `a` comes first and `g` last:
-        //
-        //   d
-        //   ├── b
-        //   │   ├── a
-        //   │   └── c
-        //   └── f
-        //       ├── e
-        //       └── g
+        // ── `struct sample_tree` Definition ─────────────────────────────────
         struct sample_tree {
             // ── Fields ──────────────────────────────────────────────────────
             struct node_base a;
@@ -92,18 +83,26 @@ namespace collections::detail::btree::node_base_testing {
 
             // The nodes point at each other, so a copy would point back into
             // the original tree.
-            sample_tree(const struct sample_tree&) = delete;
+            constexpr sample_tree(const struct sample_tree&) noexcept = delete;
 
-            sample_tree(struct sample_tree&&) = delete;
+            constexpr sample_tree(struct sample_tree&&) noexcept = delete;
+
+            // ── Destructor ──────────────────────────────────────────────────
+            constexpr ~sample_tree() noexcept = default;
 
             // ── Operators ───────────────────────────────────────────────────
-            auto operator=(
+            constexpr auto operator=(
                 const struct sample_tree&
-            ) -> struct sample_tree& = delete;
+            ) noexcept -> struct sample_tree& = delete;
 
-            auto operator=(
+            constexpr auto operator=(
                 struct sample_tree&&
-            ) -> struct sample_tree& = delete;
+            ) noexcept -> struct sample_tree& = delete;
+
+            friend constexpr auto operator==(
+                const struct sample_tree&,
+                const struct sample_tree&
+            ) noexcept -> bool = default;
         };
     } // namespace
 
