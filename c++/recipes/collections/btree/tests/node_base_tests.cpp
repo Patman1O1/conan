@@ -22,7 +22,7 @@ namespace collections::detail::btree::node_base_testing {
     namespace {
         // ── Test Fixtures ───────────────────────────────────────────────────
         class constructor_tests : public ::testing::Test {};
-        
+
         class destructor_tests : public ::testing::Test {};
 
         class operator_tests : public ::testing::Test {};
@@ -31,7 +31,7 @@ namespace collections::detail::btree::node_base_testing {
 
         class method_tests : public ::testing::Test {};
 
-        // ── Constants ─────────────────────────────────────────────────────── 
+        // ── Constants ───────────────────────────────────────────────────────
         const auto parent_node = reinterpret_cast<struct node_base*>(
             0x746e65726170
         );
@@ -153,7 +153,7 @@ namespace collections::detail::btree::node_base_testing {
     }
 
     TEST_F(constructor_tests, value_constructor__initializes_fields) {
-       
+
         const struct node_base node = {parent_node, left_node, right_node};
 
         EXPECT_EQ(node.parent, parent_node);
@@ -163,49 +163,49 @@ namespace collections::detail::btree::node_base_testing {
 
     TEST_F(constructor_tests, copy_constructor__is_trivial) {
         static_assert(
-            std::is_trivially_copy_constructible_v<struct node_base*>
+            std::is_trivially_copy_constructible_v<struct node_base>
         );
-        
+
         SUCCEED();
     }
 
     TEST_F(constructor_tests, copy_constructor__is_constructible) {
         static_assert(
-            std::is_copy_constructible_v<struct node_base*>
+            std::is_copy_constructible_v<struct node_base>
         );
-        
+
         SUCCEED();
     }
 
     TEST_F(constructor_tests, copy_constructor__is_nothrow) {
         static_assert(
-            std::is_nothrow_copy_constructible_v<struct node_base*>
+            std::is_nothrow_copy_constructible_v<struct node_base>
         );
-        
+
         SUCCEED();
     }
 
-    TEST_F(constructor_tests, move_constructor__is_trivial) {
+    TEST_F(constructor_tests, move_constructor__is_not_trivial) {
         static_assert(
-            std::is_trivially_move_constructible_v<struct node_base*>
+            !std::is_trivially_move_constructible_v<struct node_base>
         );
-        
+
         SUCCEED();
     }
 
     TEST_F(constructor_tests, move_constructor__is_constructible) {
         static_assert(
-            std::is_move_constructible_v<struct node_base*>
+            std::is_move_constructible_v<struct node_base>
         );
-        
+
         SUCCEED();
     }
 
     TEST_F(constructor_tests, move_constructor__is_nothrow) {
         static_assert(
-            std::is_nothrow_move_constructible_v<struct node_base*>
+            std::is_nothrow_move_constructible_v<struct node_base>
         );
-        
+
         SUCCEED();
     }
 
@@ -223,33 +223,33 @@ namespace collections::detail::btree::node_base_testing {
 
     // ── Destructor Tests ────────────────────────────────────────────────────
     TEST_F(destructor_tests, is_trivial) {
-        static_assert(std::is_trivially_destructible_v<struct node_base*>);
-        
+        static_assert(std::is_trivially_destructible_v<struct node_base>);
+
         SUCCEED();
     }
 
     TEST_F(destructor_tests, is_destructible) {
-        static_assert(std::is_destructible_v<struct node_base*>);
-        
+        static_assert(std::is_destructible_v<struct node_base>);
+
         SUCCEED();
     }
 
     TEST_F(destructor_tests, is_nothrow) {
-        static_assert(std::is_nothrow_destructible_v<struct node_base*>);
-        
+        static_assert(std::is_nothrow_destructible_v<struct node_base>);
+
         SUCCEED();
     }
 
     // ── Operator Tests ──────────────────────────────────────────────────────
     TEST_F(operator_tests, copy_assignment__is_trivial) {
         static_assert(std::is_trivially_copy_assignable_v<struct node_base>);
-        
+
         SUCCEED();
     }
 
     TEST_F(operator_tests, copy_assignment__is_assignable) {
         static_assert(std::is_copy_assignable_v<struct node_base>);
-        
+
         SUCCEED();
     }
 
@@ -257,7 +257,7 @@ namespace collections::detail::btree::node_base_testing {
         static_assert(
             std::is_nothrow_copy_assignable_v<struct node_base>
         );
-        
+
         SUCCEED();
     }
 
@@ -265,7 +265,7 @@ namespace collections::detail::btree::node_base_testing {
         static_assert(
             !std::is_trivially_move_assignable_v<struct node_base>
         );
-        
+
         SUCCEED();
     }
 
@@ -273,7 +273,7 @@ namespace collections::detail::btree::node_base_testing {
         static_assert(
             std::is_move_assignable_v<struct node_base>
         );
-        
+
         SUCCEED();
     }
 
@@ -281,7 +281,7 @@ namespace collections::detail::btree::node_base_testing {
         static_assert(
             std::is_nothrow_move_assignable_v<struct node_base>
         );
-        
+
         SUCCEED();
     }
 
@@ -290,7 +290,9 @@ namespace collections::detail::btree::node_base_testing {
         struct node_base& node_ref = node;
         node = std::move(node_ref);
 
-        EXPECT_EQ(node, node);
+        EXPECT_EQ(node.parent, parent_node);
+        EXPECT_EQ(node.left, left_node);
+        EXPECT_EQ(node.right, right_node);
     }
 
     TEST_F(operator_tests, move_assignment__exchanges) {
@@ -308,7 +310,7 @@ namespace collections::detail::btree::node_base_testing {
     }
 
     TEST_F(operator_tests, comparison__true_cases) {
-        for (const struct node_base node : nodes) {
+        for (const struct node_base& node : nodes) {
             EXPECT_EQ(node, node);
         }
     }
@@ -518,4 +520,4 @@ namespace collections::detail::btree::node_base_testing {
 
         EXPECT_FALSE(other.has_right());
     }
-} // namespace collections::detail::btree::node_base_testing 
+} // namespace collections::detail::btree::node_base_testing
