@@ -53,6 +53,58 @@ namespace collections::detail::btree::node_base_testing {
             node_base{nullptr, left_node, right_node},
             node_base{parent_node, left_node, right_node}
         };
+
+        // ── Helpers ─────────────────────────────────────────────────────────
+        // A complete tree of seven nodes, linked in place. Each node is named
+        // by its position in order, so `a` comes first and `g` last:
+        //
+        //   d
+        //   ├── b
+        //   │   ├── a
+        //   │   └── c
+        //   └── f
+        //       ├── e
+        //       └── g
+        struct sample_tree {
+            // ── Fields ──────────────────────────────────────────────────────
+            struct node_base a;
+
+            struct node_base b;
+
+            struct node_base c;
+
+            struct node_base d;
+
+            struct node_base e;
+
+            struct node_base f;
+
+            struct node_base g;
+
+            // ── Constructors ────────────────────────────────────────────────
+            sample_tree() noexcept : a{&b, nullptr, nullptr},
+                                     b{&d, &a, &c},
+                                     c{&b, nullptr, nullptr},
+                                     d{nullptr, &b, &f},
+                                     e{&f, nullptr, nullptr},
+                                     f{&d, &e, &g},
+                                     g{&f, nullptr, nullptr} {}
+
+            // The nodes point at each other, so a copy would point back into
+            // the original tree.
+            sample_tree(const struct sample_tree&) = delete;
+
+            sample_tree(struct sample_tree&&) = delete;
+
+            // ── Operators ───────────────────────────────────────────────────
+            auto operator=(
+                const struct sample_tree&
+            ) -> struct sample_tree& = delete;
+
+            auto operator=(
+                struct sample_tree&&
+            ) -> struct sample_tree& = delete;
+        };
     } // namespace
 
     // ── Constructor Tests ───────────────────────────────────────────────────
@@ -277,6 +329,103 @@ namespace collections::detail::btree::node_base_testing {
     }
 
     // ── Static Method Tests ─────────────────────────────────────────────────
+    TEST_F(static_method_tests, root__returns_self_for_root) {
+        sample_tree tree;
+
+        EXPECT_EQ(node_base::root(&tree.d), &tree.d);
+    }
+
+    TEST_F(static_method_tests, root__returns_root_for_child) {
+        sample_tree tree;
+
+        EXPECT_EQ(node_base::root(&tree.b), &tree.d);
+        EXPECT_EQ(node_base::root(&tree.f), &tree.d);
+    }
+
+    TEST_F(static_method_tests, root__returns_root_for_leaf) {
+        sample_tree tree;
+
+        EXPECT_EQ(node_base::root(&tree.a), &tree.d);
+        EXPECT_EQ(node_base::root(&tree.c), &tree.d);
+        EXPECT_EQ(node_base::root(&tree.e), &tree.d);
+        EXPECT_EQ(node_base::root(&tree.g), &tree.d);
+    }
+
+    TEST_F(static_method_tests, leftmost__returns_self_without_left) {
+        sample_tree tree;
+
+        EXPECT_EQ(node_base::leftmost(&tree.a), &tree.a);
+        EXPECT_EQ(node_base::leftmost(&tree.c), &tree.c);
+        EXPECT_EQ(node_base::leftmost(&tree.e), &tree.e);
+        EXPECT_EQ(node_base::leftmost(&tree.g), &tree.g);
+    }
+
+    TEST_F(static_method_tests, leftmost__returns_leftmost_descendant) {
+        sample_tree tree;
+
+        EXPECT_EQ(node_base::leftmost(&tree.d), &tree.a);
+        EXPECT_EQ(node_base::leftmost(&tree.b), &tree.a);
+        EXPECT_EQ(node_base::leftmost(&tree.f), &tree.e);
+    }
+
+    TEST_F(static_method_tests, rightmost__returns_self_without_right) {
+        sample_tree tree;
+
+        EXPECT_EQ(node_base::rightmost(&tree.a), &tree.a);
+        EXPECT_EQ(node_base::rightmost(&tree.c), &tree.c);
+        EXPECT_EQ(node_base::rightmost(&tree.e), &tree.e);
+        EXPECT_EQ(node_base::rightmost(&tree.g), &tree.g);
+    }
+
+    TEST_F(static_method_tests, rightmost__returns_rightmost_descendant) {
+        sample_tree tree;
+
+        EXPECT_EQ(node_base::rightmost(&tree.d), &tree.g);
+        EXPECT_EQ(node_base::rightmost(&tree.b), &tree.c);
+        EXPECT_EQ(node_base::rightmost(&tree.f), &tree.g);
+    }
+
+    TEST_F(static_method_tests, inorder_successor__has_right) {
+        sample_tree tree;
+
+        EXPECT_EQ(node_base::inorder_successor(&tree.b), &tree.c);
+        EXPECT_EQ(node_base::inorder_successor(&tree.d), &tree.e);
+        EXPECT_EQ(node_base::inorder_successor(&tree.f), &tree.g);
+    }
+
+    TEST_F(static_method_tests, inorder_successor__returns_parent) {
+        sample_tree tree;
+
+        EXPECT_EQ(node_base::inorder_successor(&tree.a), &tree.b);
+        EXPECT_EQ(node_base::inorder_successor(&tree.e), &tree.f);
+    }
+
+    TEST_F(static_method_tests, inorder_successor__climbs_to_ancestor) {
+        sample_tree tree;
+
+        EXPECT_EQ(node_base::inorder_successor(&tree.c), &tree.d);
+    }
+
+    TEST_F(static_method_tests, inorder_predecessor__has_left) {
+        sample_tree tree;
+
+        EXPECT_EQ(node_base::inorder_predecessor(&tree.b), &tree.a);
+        EXPECT_EQ(node_base::inorder_predecessor(&tree.d), &tree.c);
+        EXPECT_EQ(node_base::inorder_predecessor(&tree.f), &tree.e);
+    }
+
+    TEST_F(static_method_tests, inorder_predecessor__returns_parent) {
+        sample_tree tree;
+
+        EXPECT_EQ(node_base::inorder_predecessor(&tree.c), &tree.b);
+        EXPECT_EQ(node_base::inorder_predecessor(&tree.g), &tree.f);
+    }
+
+    TEST_F(static_method_tests, inorder_predecessor__climbs_to_ancestor) {
+        sample_tree tree;
+
+        EXPECT_EQ(node_base::inorder_predecessor(&tree.e), &tree.d);
+    }
 
     // ── Method Tests ────────────────────────────────────────────────────────
     TEST_F(method_tests, is_root__true_case) {
@@ -293,5 +442,81 @@ namespace collections::detail::btree::node_base_testing {
         const struct node_base node{root, nullptr, nullptr};
 
         EXPECT_FALSE(node.is_root());
+    }
+
+    TEST_F(method_tests, is_left__true_case) {
+        sample_tree tree;
+
+        EXPECT_TRUE(tree.a.is_left());
+        EXPECT_TRUE(tree.b.is_left());
+        EXPECT_TRUE(tree.e.is_left());
+    }
+
+    TEST_F(method_tests, is_left__false_case) {
+        sample_tree tree;
+
+        EXPECT_FALSE(tree.c.is_left());
+        EXPECT_FALSE(tree.f.is_left());
+        EXPECT_FALSE(tree.g.is_left());
+    }
+
+    TEST_F(method_tests, is_left__root_case) {
+        constexpr struct node_base root;
+        static_assert(!root.is_left());
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, is_right__true_case) {
+        sample_tree tree;
+
+        EXPECT_TRUE(tree.c.is_right());
+        EXPECT_TRUE(tree.f.is_right());
+        EXPECT_TRUE(tree.g.is_right());
+    }
+
+    TEST_F(method_tests, is_right__false_case) {
+        sample_tree tree;
+
+        EXPECT_FALSE(tree.a.is_right());
+        EXPECT_FALSE(tree.b.is_right());
+        EXPECT_FALSE(tree.e.is_right());
+    }
+
+    TEST_F(method_tests, is_right__root_case) {
+        constexpr struct node_base root;
+        static_assert(!root.is_right());
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, has_left__true_case) {
+        const struct node_base node{nullptr, left_node, nullptr};
+
+        EXPECT_TRUE(node.has_left());
+    }
+
+    TEST_F(method_tests, has_left__false_case) {
+        constexpr struct node_base node;
+        static_assert(!node.has_left());
+
+        const struct node_base other{parent_node, nullptr, right_node};
+
+        EXPECT_FALSE(other.has_left());
+    }
+
+    TEST_F(method_tests, has_right__true_case) {
+        const struct node_base node{nullptr, nullptr, right_node};
+
+        EXPECT_TRUE(node.has_right());
+    }
+
+    TEST_F(method_tests, has_right__false_case) {
+        constexpr struct node_base node;
+        static_assert(!node.has_right());
+
+        const struct node_base other{parent_node, left_node, nullptr};
+
+        EXPECT_FALSE(other.has_right());
     }
 } // namespace collections::detail::btree::node_base_testing 
