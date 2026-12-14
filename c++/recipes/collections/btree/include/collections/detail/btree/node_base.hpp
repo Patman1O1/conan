@@ -58,7 +58,6 @@ namespace collections::detail::btree {
             return *this;
         }
 
-        // TODO: Need to test
         [[nodiscard]]
         friend constexpr auto operator==(
             const struct node_base&,
@@ -66,7 +65,6 @@ namespace collections::detail::btree {
         ) noexcept -> bool = default;
 
         // ── Static Methods ──────────────────────────────────────────────────
-        // TODO: Need to test
         [[nodiscard]]
         static constexpr auto root(
             struct node_base* node
@@ -77,7 +75,6 @@ namespace collections::detail::btree {
             return node;
         }
 
-        // TODO: Need to test
         [[nodiscard]]
         static constexpr auto leftmost(
             struct node_base* node
@@ -88,7 +85,6 @@ namespace collections::detail::btree {
             return node;
         }
 
-        // TODO: Need to test
         [[nodiscard]]
         static constexpr auto rightmost(
             struct node_base* node
@@ -99,7 +95,6 @@ namespace collections::detail::btree {
             return node;
         }
 
-        // TODO: Need to test
         [[nodiscard]]
         static constexpr auto inorder_successor(
            const struct node_base* node
@@ -118,7 +113,6 @@ namespace collections::detail::btree {
             return node->parent;
         }
         
-        // TODO: Need to test
         [[nodiscard]]
         static constexpr auto inorder_predecessor(
             const struct node_base* node
@@ -143,25 +137,21 @@ namespace collections::detail::btree {
             return this->parent == nullptr;
         }
 
-        // TODO: Need to test
         [[nodiscard]]
         constexpr auto is_left() const noexcept -> bool {
             return !this->is_root() && this == this->parent->left;
         }
 
-        // TODO: Need to test
         [[nodiscard]]
         constexpr auto is_right() const noexcept -> bool {
             return !this->is_root() && this == this->parent->right;
         }
 
-        // TODO: Need to test
         [[nodiscard]]
         constexpr auto has_left() const noexcept -> bool {
             return this->left != nullptr;
         }
 
-        // TODO: Need to test
         [[nodiscard]]
         constexpr auto has_right() const noexcept -> bool {
             return this->right != nullptr;
