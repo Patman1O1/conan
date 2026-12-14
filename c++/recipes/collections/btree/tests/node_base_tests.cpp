@@ -42,6 +42,17 @@ namespace collections::detail::btree::node_base_testing {
         const auto right_node = reinterpret_cast<struct node_base*>(
             0x7468676972
         );
+
+        const std::array nodes = {
+            node_base{nullptr, nullptr, nullptr},
+            node_base{parent_node, nullptr, nullptr},
+            node_base{nullptr, left_node, nullptr},
+            node_base{parent_node, nullptr, right_node},
+            node_base{nullptr, nullptr, right_node},
+            node_base{parent_node, left_node, nullptr},
+            node_base{nullptr, left_node, right_node},
+            node_base{parent_node, left_node, right_node}
+        };
     } // namespace
 
     // ── Constructor Tests ───────────────────────────────────────────────────
@@ -246,25 +257,20 @@ namespace collections::detail::btree::node_base_testing {
     }
 
     TEST_F(operator_tests, comparison__true_cases) {
-        const std::array nodes = {
-            node_base{nullptr, nullptr, nullptr},
-            node_base{parent_node, nullptr, nullptr},
-            node_base{nullptr, left_node, nullptr},
-            node_base{parent_node, nullptr, right_node},
-            node_base{nullptr, nullptr, right_node},
-            node_base{parent_node, left_node, nullptr},
-            node_base{nullptr, left_node, right_node},
-            node_base{parent_node, left_node, right_node}
-        };
         for (const struct node_base node : nodes) {
             EXPECT_EQ(node, node);
         }
     }
 
     TEST_F(operator_tests, comparison__false_cases) {
+        for (std::size_t i = 0; i < nodes.size(); ++i) {
+            for (std::size_t j = i + 1; j < nodes.size(); ++j) {
+                SCOPED_TRACE(::testing::Message() << "nodes[" << i << "] vs nodes[" << j << "]");
 
-
-        SUCCEED();
+                EXPECT_NE(nodes[i], nodes[j]);
+                EXPECT_NE(nodes[j], nodes[i]);
+            }
+        }
     }
 
     // ── Static Method Tests ─────────────────────────────────────────────────
