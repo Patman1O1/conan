@@ -265,7 +265,10 @@ namespace collections::detail::btree::node_base_testing {
     TEST_F(operator_tests, comparison__false_cases) {
         for (std::size_t i = 0; i < nodes.size(); ++i) {
             for (std::size_t j = i + 1; j < nodes.size(); ++j) {
-                SCOPED_TRACE(::testing::Message() << "nodes[" << i << "] vs nodes[" << j << "]");
+                SCOPED_TRACE(
+                    ::testing::Message() <<
+                    "nodes[" << i << "] vs nodes[" << j << "]"
+                );
 
                 EXPECT_NE(nodes[i], nodes[j]);
                 EXPECT_NE(nodes[j], nodes[i]);
