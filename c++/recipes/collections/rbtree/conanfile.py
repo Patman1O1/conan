@@ -24,6 +24,9 @@ class Rbtree(ConanFile):
             # Debug builds always build the tests. Setting .value bypasses
             # Conan's check that stops configure() changing an option.
             self.options.build_tests.value = True
+    
+    def requirements(self) -> None:
+        self.requires("btree/[>=0.1.0]")
 
     def build_requirements(self) -> None:
         self.tool_requires("cmake/[>=4.3.0]")
