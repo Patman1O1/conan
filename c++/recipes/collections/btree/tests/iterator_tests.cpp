@@ -39,9 +39,9 @@ namespace collections {
         [[nodiscard]]
         static constexpr auto make(
             detail::btree::node_base* const current,
-            detail::btree::node_base* const* const root
+            detail::btree::node_base* const* const max_node
         ) noexcept -> iterator_type {
-            return iterator_type(current, root);
+            return iterator_type(current, max_node);
         }
     };
 } // namespace collections
@@ -107,7 +107,7 @@ namespace collections::detail::btree::iterator_testing {
 
             struct node<int> g;
 
-            struct node_base* root;
+            struct node_base* max_node;
 
             // ── Constructors ────────────────────────────────────────────────
             sample_tree() noexcept : a(std::in_place, 1),
@@ -117,7 +117,7 @@ namespace collections::detail::btree::iterator_testing {
                                      e(std::in_place, 5),
                                      f(std::in_place, 6),
                                      g(std::in_place, 7),
-                                     root(&d) {
+                                     max_node(&g) {
                 link(this->a, &this->b, nullptr, nullptr);
                 link(this->b, &this->d, &this->a, &this->c);
                 link(this->c, &this->b, nullptr, nullptr);
@@ -160,7 +160,7 @@ namespace collections::detail::btree::iterator_testing {
             // ── Methods ─────────────────────────────────────────────────────
             [[nodiscard]]
             auto at(struct node<int>& node) noexcept -> iterator_type {
-                return access::make(&node, &this->root);
+                return access::make(&node, &this->max_node);
             }
 
             [[nodiscard]]
@@ -170,7 +170,7 @@ namespace collections::detail::btree::iterator_testing {
 
             [[nodiscard]]
             auto end() noexcept -> iterator_type {
-                return access::make(nullptr, &this->root);
+                return access::make(nullptr, &this->max_node);
             }
         };
     } // namespace
@@ -459,14 +459,29 @@ namespace collections::detail::btree::iterator_testing {
         EXPECT_EQ(it, tree.at(tree.g));
     }
 
-    TEST_F(operator_tests, pre_decrement__end_follows_root) {
+    TEST_F(operator_tests, pre_decrement__end_follows_max_node) {
         sample_tree tree;
         iterator_type it = tree.end();
 
-        // A tree can change its root after the iterator was made, so the end
-        // must look the root up when it is decremented.
-        tree.root = &tree.b;
-        tree.b.parent = nullptr;
+        // A tree can gain a new largest element after the iterator was made,
+        // so the end must look it up when it is decremented.
+        struct node<int> h{std::in_place, 8};
+        h.parent = &tree.g;
+        tree.g.right = &h;
+        tree.max_node = &h;
+        --it;
+
+        EXPECT_EQ(it, tree.at(h));
+        EXPECT_EQ(*it, 8);
+    }
+
+    TEST_F(operator_tests, pre_decrement__end_reads_max_node) {
+        sample_tree tree;
+        iterator_type it = tree.end();
+
+        // The end steps straight to the tree's record of its largest
+        // element, without walking the tree to check it.
+        tree.max_node = &tree.c;
         --it;
 
         EXPECT_EQ(it, tree.at(tree.c));

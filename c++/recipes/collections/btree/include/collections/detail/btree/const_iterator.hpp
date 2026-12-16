@@ -24,9 +24,9 @@ namespace collections {
 namespace collections::detail::btree {
     // ── `class const_iterator` Definition ───────────────────────────────────
     // Walks a tree's elements in order, as `iterator` does, and can be made
-    // from one. The end of a tree is a null node, so the iterator also holds
-    // the tree's root pointer, which stepping back from the end uses to find
-    // the largest element.
+    // from one. The end of a tree is a null node, so the iterator also points
+    // at the tree's record of its largest element, which stepping back from
+    // the end lands on.
     template<typename T, typename Allocator>
     class const_iterator {
     public:
@@ -59,14 +59,17 @@ namespace collections::detail::btree {
         // default-constructed iterator.
         struct node_base* current;
 
-        // The tree's root pointer, or null for a default-constructed iterator.
-        struct node_base* const* root;
+        // The tree's field holding its largest element, which is null while
+        // the tree is empty. The iterator points at the field rather than
+        // copying it, so inserting a new largest element doesn't leave it
+        // stale. Null for a default-constructed iterator.
+        struct node_base* const* max_node;
 
         // ── Constructors (Private) ──────────────────────────────────────────
         constexpr const_iterator(
             struct node_base* const current,
-            struct node_base* const* const root
-        ) noexcept : current(current), root(root) {}
+            struct node_base* const* const max_node
+        ) noexcept : current(current), max_node(max_node) {}
 
         // ── Static Methods (Private) ────────────────────────────────────────
         [[nodiscard]]
@@ -79,11 +82,11 @@ namespace collections::detail::btree {
     public:
         // ── Constructors (Public) ───────────────────────────────────────────
         constexpr const_iterator() noexcept : current(nullptr),
-                                              root(nullptr) {}
+                                              max_node(nullptr) {}
 
         constexpr const_iterator(
             const class iterator<T, Allocator>& it
-        ) noexcept : current(it.current), root(it.root) {}
+        ) noexcept : current(it.current), max_node(it.max_node) {}
 
         constexpr const_iterator(
             const class const_iterator&
@@ -133,11 +136,11 @@ namespace collections::detail::btree {
             return tmp;
         }
 
-        // Decrementing the end yields the largest element, so only a
-        // non-empty tree's end may be decremented.
+        // Decrementing the end yields the largest element in constant time,
+        // so only a non-empty tree's end may be decremented.
         constexpr auto operator--() noexcept -> class const_iterator& {
             if (this->current == nullptr) {
-                this->current = node_base::rightmost(*this->root);
+                this->current = *this->max_node;
             } else {
                 this->current = node_base::inorder_predecessor(this->current);
             }

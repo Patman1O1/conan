@@ -104,13 +104,13 @@ namespace collections {
         using node_ator_traits = std::allocator_traits<node_allocator_type>;
 
         // ── Fields ──────────────────────────────────────────────────────────
-        // The root has no parent. `end()` is a null node, and the iterators
-        // hold a pointer to this field to step back from it.
+        // The root has no parent.
         node_base* root;
 
-        // The smallest and largest elements, so `begin()` and inserting at
-        // the end don't have to search for them. Both are null when the tree
-        // is empty.
+        // The smallest and largest elements, so `begin()`, `--end()` and
+        // inserting at the end don't have to search for them. Both are null
+        // when the tree is empty. `end()` is a null node, so the iterators
+        // hold a pointer to `max_node` to step back from it.
         node_base* min_node;
 
         node_base* max_node;
@@ -136,14 +136,14 @@ namespace collections {
         // through them.
         [[nodiscard]]
         constexpr auto make_iterator(node_base* const x) noexcept -> iterator {
-            return iterator(x, std::addressof(this->root));
+            return iterator(x, std::addressof(this->max_node));
         }
 
         [[nodiscard]]
         constexpr auto make_const_iterator(
             node_base* const x
         ) const noexcept -> const_iterator {
-            return const_iterator(x, std::addressof(this->root));
+            return const_iterator(x, std::addressof(this->max_node));
         }
 
         // Empties the tree's links, as they are in an empty tree. Frees
