@@ -38,6 +38,42 @@ gtest_discover_tests(btree_tests
 )
 
 # ───────────────────────────────────────────────────────────────────────────── 
+# Target: concepts_tests
+# Alias: collections::detail::btree::concepts_tests
+# Type: Executable
+# Dependencies: GTest::gtest_main,
+#               GTest::gmock_main,
+#               collections::btree_headers
+# ─────────────────────────────────────────────────────────────────────────────
+# Target definition
+add_executable(concepts_tests)
+
+# Target alias
+add_executable(collections::detail::btree::concepts_tests
+    ALIAS concepts_tests
+)
+
+# Target sources
+target_sources(concepts_tests
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/concepts_tests.cpp
+)
+
+# Target dependencies
+target_link_libraries(concepts_tests
+    PRIVATE
+        collections::btree_headers
+        GTest::gtest_main
+        GTest::gmock_main
+)
+
+# Register every Google Test case with CTest. Discovery runs when the tests
+# run, in the same environment, so shared libraries from Conan are found.
+gtest_discover_tests(concepts_tests
+    DISCOVERY_MODE PRE_TEST
+)
+
+# ───────────────────────────────────────────────────────────────────────────── 
 # Target: const_iterator_tests
 # Alias: collections::detail::btree::const_iterator_tests
 # Type: Executable
