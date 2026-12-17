@@ -6,7 +6,6 @@
 
 // ISO C++ Includes
 #include <algorithm>
-#include <compare>
 #include <concepts>
 #include <functional>
 #include <initializer_list>
