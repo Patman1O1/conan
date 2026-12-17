@@ -1,13 +1,13 @@
-#ifndef COLLECTIONS_DETAIL_RBTREE_NODE_HPP
-#define COLLECTIONS_DETAIL_RBTREE_NODE_HPP
+#ifndef COLLECTIONS_DETAIL_BTREE_NODE_HPP
+#define COLLECTIONS_DETAIL_BTREE_NODE_HPP
 
 // ISO C++ Includes
 #include <utility>
 
 // Local Includes
-#include "collections/detail/rbtree/node_base.hpp"
+#include "collections/detail/btree/node_base.hpp"
 
-namespace collections::detail::rbtree {
+namespace collections::detail::btree {
     // ── `struct node`  Definition ───────────────────────────────────────────
     template<typename T>
     struct node : public node_base {
@@ -24,6 +24,6 @@ namespace collections::detail::rbtree {
             Args&&... args
         ) : node_base(), value(std::forward<Args>(args)...) {}
     };
-} // namespace collections::detail::rbtree
+} // namespace collections::detail::btree
 
-#endif // #ifndef COLLECTIONS_DETAIL_RBTREE_NODE_HPP
+#endif // #ifndef COLLECTIONS_DETAIL_BTREE_NODE_HPP
