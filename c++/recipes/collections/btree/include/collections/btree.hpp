@@ -28,6 +28,15 @@
 #include "collections/detail/btree/synth_three_way_fn.hpp"
 
 namespace collections {
+    // ── Using Declarations ──────────────────────────────────────────────────
+    using detail::btree::const_iterator;
+    using detail::btree::insert_return_type;
+    using detail::btree::iterator;
+    using detail::btree::node_base;
+    using detail::btree::node;
+    using detail::btree::node_handle;
+    using detail::btree::synth_three_way_fn;
+    
     // ── Forward Declarations ────────────────────────────────────────────────
     template<typename T, typename Compare, typename Allocator>
     class btree;
@@ -38,11 +47,6 @@ namespace collections {
         typename Allocator = std::allocator<T>
     >
     class btree {
-        // ── Friends ─────────────────────────────────────────────────────────
-        // Trees that differ only by comparator can merge into each other.
-        template<typename, typename, typename>
-        friend class btree;
-
     public:
         // ── Aliases (Public) ────────────────────────────────────────────────
         using key_type = T;
@@ -71,9 +75,12 @@ namespace collections {
 
         using const_reference = const value_type&;
 
-        using iterator = detail::btree::iterator<value_type, allocator_type>;
+        using iterator = class iterator<
+            value_type,
+            allocator_type
+        >;
 
-        using const_iterator = detail::btree::const_iterator<
+        using const_iterator = class const_iterator<
             value_type,
             allocator_type
         >;
@@ -82,34 +89,31 @@ namespace collections {
 
         using const_reverse_iterator = std::reverse_iterator<const_iterator>;
 
-        using node_type = detail::btree::node_handle<
+        using node_type = struct node_handle<
             value_type,
             allocator_type
         >;
 
-        using insert_return_type = detail::btree::insert_return_type<
+        using insert_return_type = struct insert_return_type<
             iterator,
             node_type
         >;
 
     private:
         // ── Aliases (Private) ───────────────────────────────────────────────
-        using node_base = detail::btree::node_base;
-
-        using node = detail::btree::node<value_type>;
+        using node = struct node<value_type>;
 
         using node_allocator_type = ator_traits::template rebind_alloc<node>;
 
         using node_ator_traits = std::allocator_traits<node_allocator_type>;
 
+        // ── Friends ─────────────────────────────────────────────────────────
+        template<typename, typename, typename>
+        friend class btree; 
+
         // ── Fields ──────────────────────────────────────────────────────────
-        // The root has no parent.
         node_base* root;
 
-        // The smallest and largest elements, so `begin()`, `--end()` and
-        // inserting at the end don't have to search for them. Both are null
-        // when the tree is empty. `end()` is a null node, so the iterators
-        // hold a pointer to `max_node` to step back from it.
         node_base* min_node;
 
         node_base* max_node;
@@ -125,40 +129,35 @@ namespace collections {
         // ── Methods (Private) ───────────────────────────────────────────────
         [[nodiscard]]
         static constexpr auto value_of(
-            const node_base* const x
+            const struct node_base* const node
         ) noexcept -> const value_type& {
-            return static_cast<const node*>(x)->value;
+            return static_cast<const btree::node*>(node)->value;
         }
 
-        // An iterator to `x`, or to the end if `x` is null. Iterators hold
-        // non-`const` links even into a `const` tree; they only ever read
-        // through them.
         [[nodiscard]]
-        constexpr auto make_iterator(node_base* const x) noexcept -> iterator {
-            return iterator(x, std::addressof(this->max_node));
+        constexpr auto make_iterator(
+            struct node_base* const node
+        ) noexcept -> iterator {
+            return iterator(node, std::addressof(this->max_node));
         }
 
         [[nodiscard]]
         constexpr auto make_const_iterator(
-            node_base* const x
+            struct node_base* const node
         ) const noexcept -> const_iterator {
-            return const_iterator(x, std::addressof(this->max_node));
+            return const_iterator(node, std::addressof(this->max_node));
         }
 
-        // Empties the tree's links, as they are in an empty tree. Frees
-        // nothing.
         constexpr void reset_links() noexcept {
             this->root = nullptr;
             this->min_node = nullptr;
             this->max_node = nullptr;
         }
 
-        // Makes `new_root` the root of this tree, which must hold no nodes,
-        // with `min` and `max` as its smallest and largest elements.
         constexpr void install(
-            node_base* const new_root,
-            node_base* const min,
-            node_base* const max
+            struct node_base* const new_root,
+            struct node_base* const min,
+            struct node_base* const max
         ) noexcept {
             if (new_root == nullptr) {
                 this->reset_links();
@@ -191,24 +190,20 @@ namespace collections {
                     std::forward<Args>(args)...
                 );
             } catch (...) {
-                // Deallocate the memory on the heap that was reserved for
-                // the node.
                 node_ator_traits::deallocate(this->alloc, created, 1);
                 throw;
             }
             return created;
         }
 
-        constexpr void destroy_node(node_base* const x) noexcept {
+        constexpr void destroy_node(struct node_base* const x) noexcept {
             node* const target = static_cast<node*>(x);
             node_ator_traits::destroy(this->alloc, target);
             node_ator_traits::deallocate(this->alloc, target, 1);
         }
 
-        // Destroys `top` and everything below it, without recursion, so even
-        // a tree that's one long chain doesn't run out of stack.
         constexpr void destroy_subtree(node_base* const top) noexcept {
-            node_base* current = top;
+            struct node_base* current = top;
             while (current != nullptr) {
                 if (current->left != nullptr) {
                     current = current->left;
@@ -233,16 +228,12 @@ namespace collections {
             }
         }
 
-        // Builds a copy of the subtree under `source` with the same shape,
-        // making each node with `make(source_node)`. Nothing is compared,
-        // and nothing recurses. If `make` throws, every node made so far is
-        // freed. The copy's root has no parent yet.
         template<typename Make>
         [[nodiscard]]
         constexpr auto clone_subtree(
-            node_base* const source,
+            struct node_base* const source,
             Make make
-        ) -> node_base* {
+        ) -> struct node_base* {
             if (source == nullptr) {
                 return nullptr;
             }
@@ -253,7 +244,7 @@ namespace collections {
                 node_base* to = copy;
                 while (true) {
                     if (from->left != nullptr && to->left == nullptr) {
-                        node_base* const child = make(from->left);
+                        struct node_base* const child = make(from->left);
                         child->parent = to;
                         to->left = child;
                         from = from->left;
@@ -261,7 +252,7 @@ namespace collections {
                     } else if (
                         from->right != nullptr && to->right == nullptr
                     ) {
-                        node_base* const child = make(from->right);
+                        struct node_base* const child = make(from->right);
                         child->parent = to;
                         to->right = child;
                         from = from->right;
@@ -281,12 +272,10 @@ namespace collections {
             return copy;
         }
 
-        // Copies every element of `other` into nodes of this tree's own, in
-        // the same shape. This tree must hold no nodes.
         constexpr void copy_nodes(const btree& other) {
-            node_base* const copy = this->clone_subtree(
+            struct node_base* const copy = this->clone_subtree(
                 other.root,
-                [this](const node_base* const from) -> node_base* {
+                [this](const node_base* const from) -> struct node_base* {
                     return this->construct_node(btree::value_of(from));
                 }
             );
@@ -301,13 +290,10 @@ namespace collections {
             this->sz = other.sz;
         }
 
-        // Moves every element of `other` into nodes of this tree's own, in
-        // the same shape, then empties `other`. This tree must hold no
-        // nodes. Used when the allocators differ, so nodes can't be shared.
         constexpr void move_nodes(btree& other) {
-            node_base* const copy = this->clone_subtree(
+            struct node_base* const copy = this->clone_subtree(
                 other.root,
-                [this](node_base* const from) -> node_base* {
+                [this](struct node_base* const from) -> struct node_base* {
                     return this->construct_node(
                         std::move(static_cast<node*>(from)->value)
                     );
@@ -343,8 +329,8 @@ namespace collections {
             bool is_new_min = true;
             bool is_new_max = true;
 
-            node_base* parent = nullptr;
-            node_base** pos = &this->root;
+            struct node_base* parent = nullptr;
+            struct node_base** pos = &this->root;
             while (*pos != nullptr) {
                 parent = *pos;
 
@@ -378,13 +364,9 @@ namespace collections {
             return std::make_pair(target, true);
         }
 
-        // Links `target` in as the left or right child of `parent`, which
-        // must have no child on that side yet. A null `parent` means the
-        // tree is empty and `target` becomes the root. Keeps the cached
-        // minimum, maximum, and size up to date.
         constexpr void attach_node(
-            node_base* const target,
-            node_base* const parent,
+            struct node_base* const target,
+            struct node_base* const parent,
             const bool as_left
         ) noexcept {
             target->left = target->right = nullptr;
@@ -408,12 +390,9 @@ namespace collections {
             ++this->sz;
         }
 
-        // Inserts `target`, using `hint` to skip the search from the root
-        // when `target` belongs right next to it. Returns `target` if it was
-        // inserted, or the node that already holds an equivalent value.
         [[nodiscard]]
         constexpr auto insert_node_at_hint(
-            node_base* const hint,
+            struct node_base* const hint,
             node* const target
         ) -> node* {
             const value_type& value = target->value;
@@ -431,7 +410,7 @@ namespace collections {
             } else if (this->cmp(value, btree::value_of(hint))) {
                 // `target` comes before `hint`. If it also comes after the
                 // element before `hint`, it belongs between the two.
-                node_base* const before = hint == this->min_node
+                struct node_base* const before = hint == this->min_node
                     ? nullptr
                     : node_base::inorder_predecessor(hint);
                 if (
@@ -450,7 +429,7 @@ namespace collections {
             } else if (this->cmp(btree::value_of(hint), value)) {
                 // `target` comes after `hint`. If it also comes before the
                 // element after `hint`, it belongs between the two.
-                node_base* const after = hint == this->max_node
+                struct node_base* const after = hint == this->max_node
                     ? nullptr
                     : node_base::inorder_successor(hint);
                 if (
@@ -475,8 +454,8 @@ namespace collections {
         }
 
         constexpr void transplant_node(
-            node_base* const pos,
-            node_base* const child
+            struct node_base* const pos,
+            struct node_base* const child
         ) noexcept {
             if (pos == this->root) {
                 this->root = child;
@@ -493,7 +472,7 @@ namespace collections {
 
         [[nodiscard]]
         constexpr auto extract_node(
-            node_base* const target
+            struct node_base* const target
         ) noexcept -> node* {
             // Update the cached min/max before the tree is restructured.
             // Stepping off either end gives null, which is what an empty
@@ -530,18 +509,18 @@ namespace collections {
         }
 
         constexpr auto erase_node(
-            node_base* const target
+            struct node_base* const target
         ) noexcept -> node_base* {
-            node_base* const next = node_base::inorder_successor(target);
+            struct node_base* const next = 
+                node_base::inorder_successor(target);
             this->destroy_node(this->extract_node(target));
             return next;
         }
 
-        // Returns the node equivalent to `key`, or null if there isn't one.
         template<typename K>
         [[nodiscard]]
-        constexpr auto find_node(const K& key) const -> node_base* {
-            node_base* current = this->root;
+        constexpr auto find_node(const K& key) const -> struct node_base* {
+            struct node_base* current = this->root;
             while (current != nullptr) {
                 if (this->cmp(key, btree::value_of(current))) {
                     current = current->left;
@@ -555,15 +534,13 @@ namespace collections {
             return nullptr;
         }
 
-        // Returns the first node whose value is not less than `key`, or null
-        // if there isn't one. Walks down from the root once: each
-        // node that qualifies is remembered before looking left for an
-        // earlier one, and each node that doesn't sends the search right.
         template<typename K>
         [[nodiscard]]
-        constexpr auto lower_bound_node(const K& key) const -> node_base* {
-            node_base* current = this->root;
-            node_base* result = nullptr;
+        constexpr auto lower_bound_node(
+            const K& key
+        ) const -> struct node_base* {
+            struct node_base* current = this->root;
+            struct node_base* result = nullptr;
             while (current != nullptr) {
                 if (!this->cmp(btree::value_of(current), key)) {
                     result = current;
@@ -576,15 +553,13 @@ namespace collections {
             return result;
         }
 
-        // Returns the first node whose value is greater than `key`, or null
-        // if there isn't one. Walks down the same way as
-        // `lower_bound_node()`, but a node equivalent to `key` doesn't
-        // qualify.
         template<typename K>
         [[nodiscard]]
-        constexpr auto upper_bound_node(const K& key) const -> node_base* {
-            node_base* current = this->root;
-            node_base* result = nullptr;
+        constexpr auto upper_bound_node(
+            const K& key
+        ) const -> struct node_base* {
+            struct node_base* current = this->root;
+            struct node_base* result = nullptr;
             while (current != nullptr) {
                 if (this->cmp(key, btree::value_of(current))) {
                     result = current;
@@ -597,14 +572,11 @@ namespace collections {
             return result;
         }
 
-        // Returns the first node not less than `key` and the first node
-        // greater than it. With an element's own type there's at most one
-        // equivalent element, so one walk down the tree finds both.
         [[nodiscard]]
         constexpr auto equal_range_node(
             const key_type& key
-        ) const -> std::pair<node_base*, node_base*> {
-            node_base* const first = this->lower_bound_node(key);
+        ) const -> std::pair<struct node_base*, struct node_base*> {
+            struct node_base* const first = this->lower_bound_node(key);
             if (
                 first != nullptr &&
                 !this->cmp(key, btree::value_of(first))
@@ -620,16 +592,16 @@ namespace collections {
         [[nodiscard]]
         constexpr auto equal_range_node(
             const K& key
-        ) const -> std::pair<node_base*, node_base*> {
+        ) const -> std::pair<struct node_base*, struct node_base*> {
             return {this->lower_bound_node(key), this->upper_bound_node(key)};
         }
 
-        // Finds a node equivalent to a value of another type. That value
-        // may be equivalent to several elements, so this finds the first.
         template<typename K>
         [[nodiscard]]
-        constexpr auto find_first_node(const K& key) const -> node_base* {
-            node_base* const first = this->lower_bound_node(key);
+        constexpr auto find_first_node(
+            const K& key
+        ) const -> struct node_base* {
+            struct node_base* const first = this->lower_bound_node(key);
             if (
                 first == nullptr ||
                 this->cmp(key, btree::value_of(first))
@@ -720,8 +692,6 @@ namespace collections {
             )
         ) {}
 
-        // The comparator is copied rather than moved, so `other` is left
-        // with a working one and can still be used.
         constexpr btree(
             btree&& other
         ) noexcept(
@@ -1034,17 +1004,15 @@ namespace collections {
                 return this->end();
             }
 
-            node_base* current = first.current;
+            struct node_base* current = first.current;
             while (current != last.current) {
                 current = this->erase_node(current);
             }
             return this->make_iterator(current);
         }
 
-        // Erases the element equivalent to `key`, if there is one, and
-        // returns how many were erased (0 or 1).
         constexpr auto erase(const key_type& key) -> size_type {
-            node_base* const found = this->find_node(key);
+            struct node_base* const found = this->find_node(key);
             if (found == nullptr) {
                 return 0;
             }
@@ -1053,8 +1021,6 @@ namespace collections {
             return 1;
         }
 
-        // Erases every element equivalent to `key`, which can be any type
-        // the comparator accepts, and returns how many were erased.
         template<typename K> requires(
             detail::btree::transparent<compare_type> &&
             !std::is_convertible_v<K&&, iterator> &&
@@ -1064,7 +1030,7 @@ namespace collections {
             const auto [first, last] = this->equal_range_node(key);
             size_type count = 0;
             for (
-                node_base* current = first;
+                struct node_base* current = first;
                 current != last;
                 current = this->erase_node(current)
             ) {
@@ -1146,20 +1112,19 @@ namespace collections {
 
             // The comparators go first: if swapping them throws, the nodes
             // haven't moved yet.
-            using std::swap;
-            swap(this->cmp, other.cmp);
+            std::swap(this->cmp, other.cmp);
 
             // No node points back at its tree, so the links can simply be
             // swapped.
-            swap(this->root, other.root);
-            swap(this->min_node, other.min_node);
-            swap(this->max_node, other.max_node);
-            swap(this->sz, other.sz);
+            std::swap(this->root, other.root);
+            std::swap(this->min_node, other.min_node);
+            std::swap(this->max_node, other.max_node);
+            std::swap(this->sz, other.sz);
 
             if constexpr (
                 ator_traits::propagate_on_container_swap::value
             ) {
-                swap(this->alloc, other.alloc);
+                std::swap(this->alloc, other.alloc);
             }
         }
 
@@ -1170,34 +1135,27 @@ namespace collections {
             );
         }
 
-        // Takes out the element equivalent to `key`, or gives back an empty
-        // handle if there isn't one.
         constexpr auto extract(const key_type& key) -> node_type {
-            node_base* const found = this->find_node(key);
+            struct node_base* const found = this->find_node(key);
             if (found == nullptr) {
                 return node_type();
             }
             return this->extract(this->make_const_iterator(found));
         }
 
-        // Takes out the first element equivalent to `key`, which can be any
-        // type the comparator accepts.
         template<typename K> requires(
             detail::btree::transparent<compare_type> &&
             !std::is_convertible_v<K&&, iterator> &&
             !std::is_convertible_v<K&&, const_iterator>
         )
         constexpr auto extract(K&& key) -> node_type {
-            node_base* const found = this->find_first_node(key);
+            struct node_base* const found = this->find_first_node(key);
             if (found == nullptr) {
                 return node_type();
             }
             return this->extract(this->make_const_iterator(found));
         }
 
-        // Moves across every element of `source` this tree doesn't already
-        // hold an equivalent of. `source` can order its elements its own
-        // way, since the nodes are shared.
         template<typename C2>
         constexpr void merge(btree<value_type, C2, allocator_type>& source) {
             if constexpr (std::same_as<C2, compare_type>) {
@@ -1206,21 +1164,21 @@ namespace collections {
                 }
             }
 
-            node_base* current = source.min_node;
+            struct node_base* current = source.min_node;
             while (current != nullptr) {
                 // Find the next node first: `extract_node()` relinks
                 // `source`, but never moves or frees any other node.
-                node_base* const next =
+                struct node_base* const next =
                     node_base::inorder_successor(current);
 
                 // Find where `current` belongs here before unlinking it, so
                 // an element with an equivalent value stays in `source`.
                 const value_type& value = btree::value_of(current);
-                node_base* parent = nullptr;
+                struct node_base* parent = nullptr;
                 bool as_left = false;
                 bool duplicate = false;
                 for (
-                    node_base* visited = this->root;
+                    struct node_base* visited = this->root;
                     visited != nullptr;
                 ) {
                     parent = visited;
@@ -1513,9 +1471,6 @@ namespace collections {
         std::equal(lhs.begin(), lhs.end(), rhs.begin());
     }
 
-    // Orders the elements with `<=>` when they have it, and otherwise with
-    // `<`, as `std::set` does. Trees whose elements can't be ordered can't
-    // be either.
     template<typename T, typename Compare, typename Allocator>
     [[nodiscard]]
     constexpr auto operator<=>(
@@ -1540,10 +1495,6 @@ namespace collections {
         lhs.swap(rhs);
     }
 
-    // Erases the element equivalent to `value`, by the tree's comparator,
-    // and returns how many were erased. With a transparent comparator,
-    // `value` can be any type it accepts, and every equivalent element is
-    // erased.
     template<typename T, typename Comp, typename Alloc, typename U = T>
     constexpr auto erase(
         btree<T, Comp, Alloc>& tree,
@@ -1552,8 +1503,6 @@ namespace collections {
         return tree.erase(value);
     }
 
-    // Erases every element `pred` returns `true` for, and returns how many
-    // were erased.
     template<typename T, typename Comp, typename Alloc, typename Pred>
     constexpr auto erase_if(
         btree<T, Comp, Alloc>& tree,
