@@ -74,6 +74,7 @@ endif()
 # Target: rbtree_headers
 # Alias: collections::rbtree_headers
 # Type: Interface Library
+# Dependencies: collections::btree
 # ───────────────────────────────────────────────────────────────────────────── 
 # Target definition
 add_library(rbtree_headers INTERFACE)
@@ -82,6 +83,12 @@ add_library(rbtree_headers INTERFACE)
 add_library(collections::rbtree_headers 
     ALIAS
         rbtree_headers
+)
+
+# Target dependencies
+target_link_libraries(rbtree_headers
+    INTERFACE
+        collections::btree
 )
 
 # Target headers
