@@ -56,6 +56,7 @@ if(PROJECT_IS_TOP_LEVEL)
 endif()
 
 # ── Dependencies ─────────────────────────────────────────────────────────────
+find_package(btree REQUIRED)
 if(BUILD_TESTS)
     find_package(GTest REQUIRED)
 endif()
@@ -94,7 +95,8 @@ target_include_directories(rbtree_headers
 # Target: rbtree
 # Alias: collections::rbtree
 # Type: Interface Library
-# Dependencies: collections::rbtree_headers
+# Dependencies: collections::btree,
+#               collections::rbtree_headers
 # ─────────────────────────────────────────────────────────────────────────────
 # Target definition
 add_library(rbtree INTERFACE)
@@ -108,6 +110,7 @@ add_library(collections::rbtree
 # Target dependencies
 target_link_libraries(rbtree
     INTERFACE
+        collections::btree,
         collections::rbtree_headers
 )
 
