@@ -1,50 +1,37 @@
-#ifndef COLLECTIONS_DETAIL_RBTREE_NODE_BASE_HPP
-#define COLLECTIONS_DETAIL_RBTREE_NODE_BASE_HPP
-
-// ISO C Includes
+#ifndef COLLECTIONS_DETAIL_BTREE_NODE_BASE_HPP
+#define COLLECTIONS_DETAIL_BTREE_NODE_BASE_HPP
 
 // ISO C++ Includes
 #include <utility>
 
-// Btree Includes
-#include "collections/detail/btree/node_base.hpp"
-
-// Local Includes
-#include "collections/detail/rbtree/color.hpp"
-
-namespace collections::detail::rbtree {
+namespace collections::detail::btree {
     // ── `struct node_base` Definition ───────────────────────────────────────
-    struct node_base : public btree::node_base  {
+    struct node_base  {
         // ── Fields ──────────────────────────────────────────────────────────
-        enum color color; 
+        struct node_base* parent;
+
+        struct node_base* left;
+
+        struct node_base* right;
 
         // ── Constructors ────────────────────────────────────────────────────
-        constexpr node_base() noexcept : btree::node_base() {
-            this->color = color::black;
-        }
-
-        constexpr node_base(
-            const enum color color
-        ) noexcept : btree::node_base() {
-            this->color = color;
-        }
+        constexpr node_base() noexcept : parent(nullptr),
+                                         left(nullptr),
+                                         right(nullptr) {}
         
         constexpr node_base(
-            const enum color color,
             struct node_base* const parent,
             struct node_base* const left,
             struct node_base* const right
-        ) noexcept : btree::node_base(parent, left, right) {
-            this->color = color;
-        }
+        ) noexcept : parent(parent), left(left), right(right) {}
 
         constexpr node_base(const struct node_base&) noexcept = default;
 
         constexpr node_base(
             struct node_base&& other
-        ) noexcept : btree::node_base(std::move(other)) {
-            this->color = std::exchange(other.color, color::black);
-        }
+        ) noexcept : parent(std::exchange(other.parent, nullptr)),
+                     left(std::exchange(other.left, nullptr)),
+                     right(std::exchange(other.right, nullptr)) {}
 
         // ── Destructor ──────────────────────────────────────────────────────
         constexpr ~node_base() noexcept = default;
@@ -64,7 +51,6 @@ namespace collections::detail::rbtree {
             this->parent = std::exchange(other.parent, nullptr);
             this->left = std::exchange(other.left, nullptr);
             this->right = std::exchange(other.right, nullptr);
-            this->color = std::exchange(other.color, color::black);
             return *this;
         }
 
@@ -79,48 +65,94 @@ namespace collections::detail::rbtree {
         static constexpr auto root(
             struct node_base* node
         ) noexcept -> struct node_base* {
-            return btree::node_base::root(node);
+            while (!node->is_root()) {
+                node = node->parent;
+            }
+            return node;
         }
 
         [[nodiscard]]
         static constexpr auto leftmost(
             struct node_base* node
         ) noexcept -> struct node_base* {
-            return btree::node_base::leftmost(node);
+            while(node->has_left()) {
+                node = node->left;
+            }
+            return node;
         }
 
         [[nodiscard]]
         static constexpr auto rightmost(
             struct node_base* node
         ) noexcept -> struct node_base* {
-            return btree::node_base::rightmost(node);
+            while(node->has_right()) {
+                node = node->right;
+            }
+            return node;
         }
 
         [[nodiscard]]
         static constexpr auto inorder_successor(
            const struct node_base* node
         ) noexcept -> struct node_base* {
-            return btree::node_base::inorder_successor(node);
+            // Case 1: The node has a right child. Return the leftmost
+            // node relative to that right child.
+            if (node->has_right()) {
+                return leftmost(node->right);
+            }
+
+            // Case 2: The node has no right child. Climb back up the tree
+            // until a node that is a right child is encountered.
+            while (node->is_right()) {
+                node = node->parent;
+            }
+            return node->parent;
         }
         
         [[nodiscard]]
         static constexpr auto inorder_predecessor(
             const struct node_base* node
         ) noexcept -> struct node_base* {
-            return btree::node_base::inorder_predecessor(node);
+            // Case 1: The node has a left child. Return the rightmost 
+            // node relative to that left child.
+            if (node->has_left()) {
+                return rightmost(node->left);
+            }
+
+            // Case 2: The node has no left child. Climb back up the tree
+            // until a node with a left child is encountered.
+            while (node->is_left()) {
+                node = node->parent;
+            }
+            return node->parent;
         }
         
         // ── Methods ─────────────────────────────────────────────────────────
         [[nodiscard]]
-        constexpr auto is_red() const noexcept -> bool {
-            return this->color == color::red;
+        constexpr auto is_root() const noexcept -> bool {
+            return this->parent == nullptr;
         }
 
         [[nodiscard]]
-        constexpr auto is_black() const noexcept -> bool {
-            return this->color == color::black;
+        constexpr auto is_left() const noexcept -> bool {
+            return !this->is_root() && this == this->parent->left;
+        }
+
+        [[nodiscard]]
+        constexpr auto is_right() const noexcept -> bool {
+            return !this->is_root() && this == this->parent->right;
+        }
+
+        [[nodiscard]]
+        constexpr auto has_left() const noexcept -> bool {
+            return this->left != nullptr;
+        }
+
+        [[nodiscard]]
+        constexpr auto has_right() const noexcept -> bool {
+            return this->right != nullptr;
         }
     };
-} // namespace collections::detail::rbtree
+} // namespace collections::detail::btree
 
-#endif // #ifndef COLLECTIONS_DETAIL_RBTREE_NODE_BASE_HPP
+#endif // #ifndef COLLECTIONS_DETAIL_BTREE_NODE_BASE_HPP
