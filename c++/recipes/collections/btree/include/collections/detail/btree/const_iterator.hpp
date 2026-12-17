@@ -23,10 +23,6 @@ namespace collections {
 
 namespace collections::detail::btree {
     // ── `class const_iterator` Definition ───────────────────────────────────
-    // Walks a tree's elements in order, as `iterator` does, and can be made
-    // from one. The end of a tree is a null node, so the iterator also points
-    // at the tree's record of its largest element, which stepping back from
-    // the end lands on.
     template<typename T, typename Allocator>
     class const_iterator {
     public:
@@ -55,14 +51,8 @@ namespace collections::detail::btree {
         friend class ::collections::btree;
 
         // ── Fields ──────────────────────────────────────────────────────────
-        // An element's node, or null for the end of a tree and for a
-        // default-constructed iterator.
         struct node_base* current;
 
-        // The tree's field holding its largest element, which is null while
-        // the tree is empty. The iterator points at the field rather than
-        // copying it, so inserting a new largest element doesn't leave it
-        // stale. Null for a default-constructed iterator.
         struct node_base* const* max_node;
 
         // ── Constructors (Private) ──────────────────────────────────────────
@@ -113,7 +103,6 @@ namespace collections::detail::btree {
             return this->current == other.current;
         }
 
-        // Only an iterator to an element may be dereferenced.
         [[nodiscard]]
         constexpr auto operator*() const noexcept -> reference {
             return value_of(this->current);
@@ -124,7 +113,6 @@ namespace collections::detail::btree {
             return std::addressof(value_of(this->current));
         }
 
-        // Incrementing the largest element yields the end.
         constexpr auto operator++() noexcept -> class const_iterator& {
             this->current = node_base::inorder_successor(this->current);
             return *this;
@@ -136,8 +124,6 @@ namespace collections::detail::btree {
             return tmp;
         }
 
-        // Decrementing the end yields the largest element in constant time,
-        // so only a non-empty tree's end may be decremented.
         constexpr auto operator--() noexcept -> class const_iterator& {
             if (this->current == nullptr) {
                 this->current = *this->max_node;
