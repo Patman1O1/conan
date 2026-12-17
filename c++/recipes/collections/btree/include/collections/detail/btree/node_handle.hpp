@@ -1,8 +1,6 @@
 #ifndef COLLECTIONS_DETAIL_BTREE_NODE_HANDLE_HPP
 #define COLLECTIONS_DETAIL_BTREE_NODE_HANDLE_HPP
 
-// ISO C Includes
-
 // ISO C++ Includes
 #include <memory>
 #include <optional>
@@ -19,10 +17,6 @@ namespace collections {
 
 namespace collections::detail::btree {
     // ── `struct node_handle` Definition ─────────────────────────────────────
-    // A node taken out of a tree with `extract()`, along with the allocator
-    // that made it. It can be put back with `insert()`, into the same tree or
-    // another one with the same element and allocator types, whatever its
-    // comparator.
     template<typename T, typename Allocator>
     struct node_handle {
     public:
@@ -36,6 +30,8 @@ namespace collections::detail::btree {
         using container_node_type = struct node<value_type>;
 
         using pointer = container_node_type*;
+
+        using const_pointer = const pointer;
 
     private:
         // ── Type Aliases (Private) ──────────────────────────────────────────
@@ -55,16 +51,12 @@ namespace collections::detail::btree {
         std::optional<node_allocator_type> alloc;
 
         // ── Constructors (Private) ──────────────────────────────────────────
-        // Takes ownership of `ptr`, a node already unlinked from a tree, along
-        // with the allocator that made it.
         constexpr node_handle(
-            const pointer ptr,
+            const_pointer ptr,
             const node_allocator_type& alloc
         ) noexcept : ptr(ptr), alloc(alloc) {}
 
         // ── Methods (Private) ───────────────────────────────────────────────
-        // Gives up ownership of the node without destroying it, leaving the
-        // handle empty. Used when a tree takes the node over.
         [[nodiscard]]
         constexpr auto release() noexcept -> pointer {
             this->alloc.reset();
@@ -84,7 +76,7 @@ namespace collections::detail::btree {
         // ── Constructors (Public) ───────────────────────────────────────────
         constexpr node_handle() noexcept : ptr(nullptr), alloc() {}
 
-        node_handle(const struct node_handle&) = delete;
+        constexpr node_handle(const struct node_handle&) noexcept = delete;
 
         constexpr node_handle(
             struct node_handle&& other
@@ -97,9 +89,9 @@ namespace collections::detail::btree {
         constexpr ~node_handle() noexcept { this->destroy(); }
 
         // ── Operators ───────────────────────────────────────────────────────
-        auto operator=(
+        constexpr auto operator=(
             const struct node_handle&
-        ) -> struct node_handle& = delete;
+        ) noexcept -> struct node_handle& = delete;
 
         constexpr auto operator=(
             struct node_handle&& rhs
@@ -108,8 +100,6 @@ namespace collections::detail::btree {
                 return *this;
             }
 
-            // `destroy()` leaves the allocator empty, so the incoming one is
-            // always taken, as `std::set`'s node handles do.
             this->destroy();
             this->ptr = std::exchange(rhs.ptr, nullptr);
             this->alloc = std::move(rhs.alloc);
@@ -123,7 +113,6 @@ namespace collections::detail::btree {
             const struct node_handle& rhs
         ) const noexcept -> bool { return this->ptr == rhs.ptr; }
 
-        // Only a handle holding a node may be dereferenced.
         [[nodiscard]]
         constexpr auto operator*() const noexcept -> reference {
             return this->ptr->value;
@@ -140,13 +129,11 @@ namespace collections::detail::btree {
             return this->ptr == nullptr;
         }
 
-        // Only a handle holding a node has a value.
         [[nodiscard]]
         constexpr auto value() const noexcept -> reference {
             return this->ptr->value;
         }
 
-        // Only a handle holding a node has an allocator.
         [[nodiscard]]
         constexpr auto get_allocator() const noexcept -> allocator_type {
             return allocator_type(*this->alloc);
@@ -156,17 +143,14 @@ namespace collections::detail::btree {
             node_ator_traits::propagate_on_container_swap::value ||
             node_ator_traits::is_always_equal::value
         ) {
-            using std::swap;
-            swap(this->ptr, other.ptr);
+            std::swap(this->ptr, other.ptr);
 
-            // An allocator that doesn't propagate stays put, unless one of the
-            // handles has none to keep.
             if (
                 !this->alloc.has_value() ||
                 !other.alloc.has_value() ||
                 node_ator_traits::propagate_on_container_swap::value
             ) {
-                swap(this->alloc, other.alloc);
+                std::swap(this->alloc, other.alloc);
             }
         }
 
@@ -174,9 +158,7 @@ namespace collections::detail::btree {
         friend constexpr void swap(
             struct node_handle& lhs,
             struct node_handle& rhs
-        ) noexcept(noexcept(lhs.swap(rhs))) {
-            lhs.swap(rhs);
-        }
+        ) noexcept(noexcept(lhs.swap(rhs))) { lhs.swap(rhs); }
     };
 } // namespace collections::detail::btree
 
