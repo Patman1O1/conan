@@ -1,4 +1,0 @@
-#ifndef CIRCULAR_VECTOR_HPP
-#define CIRCULAR_VECTOR_HPP
-
-#endif // #ifndef CIRCULAR_VECTOR_HPP
