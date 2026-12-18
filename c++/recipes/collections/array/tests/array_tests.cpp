@@ -129,6 +129,46 @@ namespace collections::array_testing {
             }
         };
 
+        // ── `struct point` Definition ───────────────────────────────────────
+        // An aggregate, for initializing nested aggregates.
+        struct point {
+            // ── Fields ──────────────────────────────────────────────────────
+            int x;
+
+            int y;
+
+            // ── Operators ───────────────────────────────────────────────────
+            [[nodiscard]]
+            friend constexpr auto operator==(
+                const struct point&,
+                const struct point&
+            ) noexcept -> bool = default;
+        };
+
+        // ── `struct holder` Definition ──────────────────────────────────────
+        // Takes an array as a template argument, which only a structural
+        // type allows.
+        template<array<int, 2> Values>
+        struct holder {
+            // ── Constants ───────────────────────────────────────────────────
+            static constexpr int sum = Values[0] + Values[1];
+        };
+
+        // ── Concepts ────────────────────────────────────────────────────────
+        // Whether `T{args...}` is valid. `std::is_constructible` checks
+        // `T(args...)` instead, which can't elide braces, so it can't tell
+        // which aggregate initializations work.
+        template<typename T, typename... Args>
+        concept brace_constructible = requires(Args&&... args) {
+            T{std::forward<Args>(args)...};
+        };
+
+        // Whether `array{args...}` can deduce the array's type and size.
+        template<typename... Args>
+        concept deducible = requires(Args&&... args) {
+            array{std::forward<Args>(args)...};
+        };
+
         // ── Constants ───────────────────────────────────────────────────────
         constexpr int_array values{3, 1, 4, 1};
     } // namespace
@@ -224,6 +264,20 @@ namespace collections::array_testing {
         SUCCEED();
     }
 
+    TEST_F(layout_tests, is_aggregate) {
+        static_assert(std::is_aggregate_v<int_array>);
+        static_assert(std::is_aggregate_v<string_array>);
+        static_assert(std::is_aggregate_v<empty_array>);
+
+        SUCCEED();
+    }
+
+    TEST_F(layout_tests, is_structural) {
+        static_assert(holder<array<int, 2>{20, 22}>::sum == 42);
+
+        SUCCEED();
+    }
+
     TEST_F(layout_tests, is_contiguous_range) {
         static_assert(std::ranges::contiguous_range<int_array>);
         static_assert(std::ranges::sized_range<int_array>);
@@ -269,7 +323,7 @@ namespace collections::array_testing {
         SUCCEED();
     }
 
-    TEST_F(constructor_tests, value_constructor__initializes_all) {
+    TEST_F(constructor_tests, aggregate_initialization__initializes_all) {
         static_assert(values[0] == 3);
         static_assert(values[1] == 1);
         static_assert(values[2] == 4);
@@ -278,7 +332,7 @@ namespace collections::array_testing {
         SUCCEED();
     }
 
-    TEST_F(constructor_tests, value_constructor__value_initializes_rest) {
+    TEST_F(constructor_tests, aggregate_initialization__fills_rest) {
         constexpr int_array arr{7, 8};
 
         static_assert(arr[0] == 7);
@@ -289,7 +343,25 @@ namespace collections::array_testing {
         SUCCEED();
     }
 
-    TEST_F(constructor_tests, value_constructor__copy_list_initialization) {
+    TEST_F(constructor_tests, aggregate_initialization__inner_braces) {
+        constexpr int_array arr{{3, 1, 4, 1}};
+
+        static_assert(arr == values);
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, aggregate_initialization__nested_aggregates) {
+        constexpr array<struct point, 2> elided{1, 2, 3, 4};
+        constexpr array<struct point, 2> braced{{{1, 2}, {3, 4}}};
+
+        static_assert(elided[1] == point{3, 4});
+        static_assert(elided == braced);
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, aggregate_initialization__copy_list) {
         const string_array arr = {"a", "b"};
 
         EXPECT_EQ(arr[0], "a");
@@ -297,56 +369,50 @@ namespace collections::array_testing {
         EXPECT_EQ(arr[2], "");
     }
 
-    TEST_F(constructor_tests, value_constructor__rejects_too_many) {
-        static_assert(
-            !std::is_constructible_v<array<int, 2>, int, int, int>
-        );
+    TEST_F(constructor_tests, aggregate_initialization__rejects_too_many) {
+        static_assert(brace_constructible<array<int, 2>, int, int>);
+        static_assert(!brace_constructible<array<int, 2>, int, int, int>);
+        static_assert(!brace_constructible<empty_array, int>);
 
         SUCCEED();
     }
 
-    TEST_F(constructor_tests, value_constructor__rejects_narrowing) {
-        static_assert(!std::is_constructible_v<array<int, 2>, double>);
-        static_assert(!std::is_constructible_v<array<char, 2>, int>);
+    TEST_F(constructor_tests, aggregate_initialization__rejects_narrowing) {
+        static_assert(!brace_constructible<array<int, 2>, double>);
+        static_assert(!brace_constructible<array<char, 2>, int>);
 
         SUCCEED();
     }
 
-    TEST_F(constructor_tests, value_constructor__rejects_wrong_type) {
-        static_assert(!std::is_constructible_v<int_array, std::string>);
-        static_assert(!std::is_constructible_v<string_array, int>);
+    TEST_F(constructor_tests, aggregate_initialization__rejects_wrong_type) {
+        static_assert(!brace_constructible<int_array, std::string>);
+        static_assert(!brace_constructible<string_array, int>);
 
         SUCCEED();
     }
 
-    TEST_F(constructor_tests, value_constructor__without_default) {
+    TEST_F(constructor_tests, aggregate_initialization__without_default) {
         constexpr array<struct no_default, 2> arr{1, 2};
 
         static_assert(arr[0].value == 1);
         static_assert(arr[1].value == 2);
+        static_assert(!brace_constructible<array<struct no_default, 2>, int>);
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, aggregate_initialization__explicit_default) {
         static_assert(
-            !std::is_constructible_v<array<struct no_default, 2>, int>
+            brace_constructible<array<struct explicit_default, 2>, int, int>
+        );
+        static_assert(
+            !brace_constructible<array<struct explicit_default, 2>, int>
         );
 
         SUCCEED();
     }
 
-    TEST_F(constructor_tests, value_constructor__explicit_default) {
-        static_assert(
-            std::is_constructible_v<
-                array<struct explicit_default, 2>,
-                int,
-                int
-            >
-        );
-        static_assert(
-            !std::is_constructible_v<array<struct explicit_default, 2>, int>
-        );
-
-        SUCCEED();
-    }
-
-    TEST_F(constructor_tests, value_constructor__moves_rvalues) {
+    TEST_F(constructor_tests, aggregate_initialization__moves_rvalues) {
         auto value = std::make_unique<int>(42);
         const int* const address = value.get();
 
@@ -357,11 +423,21 @@ namespace collections::array_testing {
         EXPECT_EQ(arr[1], nullptr);
     }
 
-    TEST_F(constructor_tests, value_constructor__is_nothrow) {
-        static_assert(std::is_nothrow_constructible_v<int_array, int, int>);
+    TEST_F(constructor_tests, aggregate_initialization__is_nothrow) {
+        static_assert(noexcept(int_array{1, 2}));
+        static_assert(!noexcept(string_array{"a"}));
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, aggregate_initialization__const_elements) {
+        constexpr array<const int, 3> arr{1, 2, 3};
+
+        static_assert(arr[2] == 3);
         static_assert(
-            !std::is_nothrow_constructible_v<string_array, const char*>
+            std::is_same_v<decltype(arr.begin()), const int*>
         );
+        static_assert(!std::is_copy_assignable_v<array<const int, 3>>);
 
         SUCCEED();
     }
@@ -376,6 +452,13 @@ namespace collections::array_testing {
         static_assert(
             std::is_same_v<decltype(strings), const array<std::string, 2>>
         );
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, deduction_guide__rejects_mixed_types) {
+        static_assert(deducible<int, int>);
+        static_assert(!deducible<int, double>);
+
         SUCCEED();
     }
 
@@ -424,7 +507,9 @@ namespace collections::array_testing {
 
         static_assert(arr.empty());
         static_assert(other.size() == 0);
-        static_assert(!std::is_constructible_v<empty_array, int>);
+        static_assert(
+            std::is_default_constructible_v<array<struct no_default, 0>>
+        );
 
         SUCCEED();
     }

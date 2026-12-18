@@ -29,23 +29,6 @@ namespace collections::detail::array {
         struct type {};
     };
 
-    // ── Concepts ────────────────────────────────────────────────────────────
-    // Whether `T[]{args...}` is valid: each argument copy-initializes a `T`
-    // without narrowing, exactly as aggregate initialization would.
-    template<typename T, typename... Args>
-    concept list_initializable = requires(Args&&... args) {
-        std::type_identity_t<T[]>{std::forward<Args>(args)...};
-    };
-
-    // Whether `T[]{{}}` is valid: a `T` can be copy-initialized from `{}`,
-    // which is how aggregate initialization fills elements left without a
-    // value. Unlike `std::default_initializable`, this rules out a type
-    // whose default constructor is `explicit`.
-    template<typename T>
-    concept list_value_initializable = requires {
-        std::type_identity_t<T[]>{{}};
-    };
-
     // ── `struct synth_three_way_fn` Definition ──────────────────────────────
     // Orders two values with `<=>` when they have it, and otherwise with `<`,
     // which gives a weak ordering. This is how `std::array` compares its
@@ -110,65 +93,15 @@ namespace collections {
         using const_reverse_iterator = std::reverse_iterator<const_iterator>;
 
         // ── Fields ──────────────────────────────────────────────────────────
-        // A `value_type[N]`, or an empty struct when `N` is 0.
+        // A `value_type[N]`, or an empty struct when `N` is 0. It is public,
+        // and the class declares no constructors, so that `array` is an
+        // aggregate, as the standard requires: `array<int, 3>{1, 2, 3}`
+        // initializes the elements directly, and elements without a value
+        // are value-initialized.
         [[no_unique_address]]
         detail::array::storage<value_type, N>::type values;
 
-        // ── Constructors ────────────────────────────────────────────────────
-        // Leaves trivial elements uninitialized, as `std::array` does.
-        // `array<T, N>{}` value-initializes them instead.
-        constexpr array() noexcept(
-            std::is_nothrow_default_constructible_v<value_type>
-        ) = default;
-
-        // Initializes the first elements from `args`, in order, and
-        // value-initializes the rest, as `std::array`'s aggregate
-        // initialization does. Passing more than `N` values, or values that
-        // would narrow, doesn't compile.
-        template<typename... Args>
-        requires (
-            sizeof...(Args) >= 1 &&
-            sizeof...(Args) <= N &&
-            !(
-                sizeof...(Args) == 1 &&
-                (std::same_as<std::remove_cvref_t<Args>, array> && ...)
-            ) &&
-            detail::array::list_initializable<value_type, Args...> &&
-            (
-                sizeof...(Args) == N ||
-                detail::array::list_value_initializable<value_type>
-            )
-        )
-        constexpr array(Args&&... args) noexcept(
-            (std::is_nothrow_constructible_v<value_type, Args> && ...) &&
-            (
-                sizeof...(Args) == N ||
-                std::is_nothrow_default_constructible_v<value_type>
-            )
-        ) : values{std::forward<Args>(args)...} {}
-
-        constexpr array(const array&) noexcept(
-            std::is_nothrow_copy_constructible_v<value_type>
-        ) = default;
-
-        constexpr array(array&&) noexcept(
-            std::is_nothrow_move_constructible_v<value_type>
-        ) = default;
-
-        // ── Destructor ──────────────────────────────────────────────────────
-        constexpr ~array() noexcept(
-            std::is_nothrow_destructible_v<value_type>
-        ) = default;
-
         // ── Operators ───────────────────────────────────────────────────────
-        constexpr auto operator=(const array&) noexcept(
-            std::is_nothrow_copy_assignable_v<value_type>
-        ) -> array& = default;
-
-        constexpr auto operator=(array&&) noexcept(
-            std::is_nothrow_move_assignable_v<value_type>
-        ) -> array& = default;
-
         // Only an index less than `N` may be used.
         [[nodiscard]]
         constexpr auto operator[](const size_type pos) noexcept -> reference {
@@ -180,39 +113,6 @@ namespace collections {
             const size_type pos
         ) const noexcept -> const_reference {
             return this->data()[pos];
-        }
-
-        // ── Friend Functions ────────────────────────────────────────────────
-        [[nodiscard]]
-        friend constexpr auto operator==(
-            const array& lhs,
-            const array& rhs
-        ) -> bool requires std::equality_comparable<value_type> {
-            return std::equal(lhs.begin(), lhs.end(), rhs.begin());
-        }
-
-        // Compares element by element. Elements are ordered with `<=>` when
-        // they have it, and otherwise with `<`.
-        [[nodiscard]]
-        friend constexpr auto operator<=>(
-            const array& lhs,
-            const array& rhs
-        ) requires requires(const value_type& value) {
-            { value < value } -> std::convertible_to<bool>;
-        } {
-            return std::lexicographical_compare_three_way(
-                lhs.begin(),
-                lhs.end(),
-                rhs.begin(),
-                rhs.end(),
-                detail::array::synth_three_way
-            );
-        }
-
-        friend constexpr void swap(array& lhs, array& rhs) noexcept(
-            N == 0 || std::is_nothrow_swappable_v<value_type>
-        ) requires (N == 0 || std::is_swappable_v<value_type>) {
-            lhs.swap(rhs);
         }
 
         // ── Static Methods ──────────────────────────────────────────────────
@@ -357,7 +257,47 @@ namespace collections {
     requires (std::same_as<T, U> && ...)
     array(T, U...) -> array<T, 1 + sizeof...(U)>;
 
+    // ── Operators ───────────────────────────────────────────────────────────
+    template<typename T, std::size_t N>
+    requires std::equality_comparable<T>
+    [[nodiscard]]
+    constexpr auto operator==(
+        const array<T, N>& lhs,
+        const array<T, N>& rhs
+    ) -> bool {
+        return std::equal(lhs.begin(), lhs.end(), rhs.begin());
+    }
+
+    // Compares element by element. Elements are ordered with `<=>` when they
+    // have it, and otherwise with `<`, so the result is the ordering `<=>`
+    // gives, or `std::weak_ordering`.
+    template<typename T, std::size_t N>
+    requires requires(const T& value) {
+        { value < value } -> std::convertible_to<bool>;
+    }
+    [[nodiscard]]
+    constexpr auto operator<=>(
+        const array<T, N>& lhs,
+        const array<T, N>& rhs
+    ) {
+        return std::lexicographical_compare_three_way(
+            lhs.begin(),
+            lhs.end(),
+            rhs.begin(),
+            rhs.end(),
+            detail::array::synth_three_way
+        );
+    }
+
     // ── Functions ───────────────────────────────────────────────────────────
+    template<typename T, std::size_t N>
+    requires (N == 0 || std::is_swappable_v<T>)
+    constexpr void swap(array<T, N>& lhs, array<T, N>& rhs) noexcept(
+        noexcept(lhs.swap(rhs))
+    ) {
+        lhs.swap(rhs);
+    }
+
     template<std::size_t I, typename T, std::size_t N>
     [[nodiscard]]
     constexpr auto get(array<T, N>& arr) noexcept -> T& {
