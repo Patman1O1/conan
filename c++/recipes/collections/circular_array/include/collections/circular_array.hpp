@@ -1,0 +1,4 @@
+#ifndef CIRCULAR_ARRAY_HPP
+#define CIRCULAR_ARRAY_HPP
+
+#endif // #ifndef CIRCULAR_ARRAY_HPP
