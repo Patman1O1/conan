@@ -13,56 +13,9 @@
 #include <type_traits>
 #include <utility>
 
-namespace collections::detail::array {
-    // ── `struct storage` Definition ─────────────────────────────────────────
-    // Where an `array<T, N>` keeps its elements. A C array can't have zero
-    // elements, so an empty array keeps an empty struct instead.
-    template<typename T, std::size_t N>
-    struct storage {
-        // ── Type Aliases ────────────────────────────────────────────────────
-        using type = T[N];
-    };
-
-    template<typename T>
-    struct storage<T, 0> {
-        // ── `struct type` Definition ────────────────────────────────────────
-        struct type {};
-    };
-
-    // ── `struct synth_three_way_fn` Definition ──────────────────────────────
-    // Orders two values with `<=>` when they have it, and otherwise with `<`,
-    // which gives a weak ordering. This is how `std::array` compares its
-    // elements.
-    struct synth_three_way_fn {
-        // ── Operators ───────────────────────────────────────────────────────
-        template<typename T, typename U>
-        [[nodiscard]]
-        constexpr auto operator()(
-            const T& lhs,
-            const U& rhs
-        ) const requires requires {
-            { lhs < rhs } -> std::convertible_to<bool>;
-            { rhs < lhs } -> std::convertible_to<bool>;
-        } {
-            if constexpr (std::three_way_comparable_with<T, U>) {
-                return lhs <=> rhs;
-            } else {
-                if (lhs < rhs) {
-                    return std::weak_ordering::less;
-                }
-
-                if (rhs < lhs) {
-                    return std::weak_ordering::greater;
-                }
-
-                return std::weak_ordering::equivalent;
-            }
-        }
-    };
-
-    // ── Constants ───────────────────────────────────────────────────────────
-    inline constexpr synth_three_way_fn synth_three_way{};
-} // namespace collections::detail::array
+// Local Includes
+#include "collections/detail/array/storage.hpp"
+#include "collections/detail/array/synth_three_way_fn.hpp"
 
 namespace collections {
     // ── `class array` Definition ────────────────────────────────────────────
