@@ -1,4 +1,0 @@
-#ifndef CIRCULAR_LIST_HPP
-#define CIRCULAR_LIST_HPP
-
-#endif // #ifndef CIRCULAR_LIST_HPP
