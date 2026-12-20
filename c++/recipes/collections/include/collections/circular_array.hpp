@@ -19,7 +19,7 @@
 #include "collections/detail/circular_array/concepts.hpp"
 #include "collections/detail/circular_array/iterator.hpp"
 #include "collections/detail/circular_array/storage.hpp"
-#include "collections/detail/circular_array/synth_three_way_fn.hpp"
+#include "collections/detail/synth_three_way_fn.hpp"
 
 namespace collections {
     // ── `class circular_array` Definition ───────────────────────────────────
@@ -403,7 +403,7 @@ namespace collections {
             lhs.end(),
             rhs.begin(),
             rhs.end(),
-            detail::circular_array::synth_three_way
+            detail::synth_three_way
         );
     }
 
