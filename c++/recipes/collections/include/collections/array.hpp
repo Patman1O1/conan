@@ -15,7 +15,7 @@
 
 // Local Includes
 #include "collections/detail/array/storage.hpp"
-#include "collections/detail/array/synth_three_way_fn.hpp"
+#include "collections/detail/synth_three_way_fn.hpp"
 
 namespace collections {
     // ── `class array` Definition ────────────────────────────────────────────
@@ -238,7 +238,7 @@ namespace collections {
             lhs.end(),
             rhs.begin(),
             rhs.end(),
-            detail::array::synth_three_way
+            detail::synth_three_way
         );
     }
 
