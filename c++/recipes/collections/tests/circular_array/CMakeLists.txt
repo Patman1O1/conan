@@ -26,7 +26,7 @@ target_sources(circular_array_tests
 # Target dependencies
 target_link_libraries(circular_array_tests
     PRIVATE
-        collections::circular_array_headers
+        collections::headers
         GTest::gtest_main
         GTest::gmock_main
 )
