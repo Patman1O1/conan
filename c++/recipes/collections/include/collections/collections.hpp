@@ -1,4 +1,0 @@
-#ifndef COLLECTIONS_HPP
-#define COLLECTIONS_HPP
-
-#endif // #ifndef COLLECTIONS_HPP
