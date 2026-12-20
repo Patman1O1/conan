@@ -70,21 +70,18 @@ if(NOT CMAKE_SKIP_INSTALL_RULES)
 endif()
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Target: collections_headers
-# Alias: collections::collections_headers
+# Target: headers
+# Alias: collections::headers
 # Type: Interface Library
 # ───────────────────────────────────────────────────────────────────────────── 
 # Target definition
-add_library(collections_headers INTERFACE)
+add_library(headers INTERFACE)
 
 # Target alias
-add_library(collections::collections_headers 
-    ALIAS
-        collections_headers
-)
+add_library(collections::headers ALIAS headers)
 
 # Target headers
-target_include_directories(collections_headers
+target_include_directories(headers
     INTERFACE
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
@@ -108,7 +105,7 @@ add_library(collections::collections
 # Target dependencies
 target_link_libraries(collections
     INTERFACE
-        collections::collections_headers
+        collections::headers
 )
 
 # Target properties
