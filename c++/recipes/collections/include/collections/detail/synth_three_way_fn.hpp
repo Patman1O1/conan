@@ -1,5 +1,5 @@
-#ifndef COLLECTIONS_DETAIL_ARRAY_SYNTH_THREE_WAY_FN_HPP
-#define COLLECTIONS_DETAIL_ARRAY_SYNTH_THREE_WAY_FN_HPP
+#ifndef COLLECTIONS_DETAIL_SYNTH_THREE_WAY_FN_HPP
+#define COLLECTIONS_DETAIL_SYNTH_THREE_WAY_FN_HPP
 
 // ISO C Includes
 
@@ -9,7 +9,7 @@
 
 // Local Includes
 
-namespace collections::detail::array {
+namespace collections::detail {
     // ── `struct synth_three_way_fn` Definition ──────────────────────────────
     // Orders two values with `<=>` when they have it, and otherwise with `<`,
     // which gives a weak ordering. This is how `std::array` compares its
@@ -43,6 +43,6 @@ namespace collections::detail::array {
 
     // ── Constants ───────────────────────────────────────────────────────────
     inline constexpr synth_three_way_fn synth_three_way{};
-} // namespace collections::detail::array
+} // namespace collections::detail
 
-#endif // #ifndef COLLECTIONS_DETAIL_ARRAY_SYNTH_THREE_WAY_FN_HPP
+#endif // #ifndef COLLECTIONS_DETAIL_SYNTH_THREE_WAY_FN_HPP
