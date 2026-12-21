@@ -14,7 +14,7 @@
 #include <utility>
 
 // Local Includes
-#include "collections/detail/array/storage.hpp"
+#include "collections/detail/inner_array.hpp"
 #include "collections/detail/synth_three_way_fn.hpp"
 
 namespace collections {
@@ -52,7 +52,7 @@ namespace collections {
         // initializes the elements directly, and elements without a value
         // are value-initialized.
         [[no_unique_address]]
-        detail::array::storage<value_type, N>::type values;
+        detail::inner_array<value_type, N>::type values;
 
         // ── Operators ───────────────────────────────────────────────────────
         // Only an index less than `N` may be used.
