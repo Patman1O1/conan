@@ -239,6 +239,14 @@ namespace collections::detail::forward_list::node_base_testing {
     }
 
     // ── Method Tests ────────────────────────────────────────────────────────
+    TEST_F(method_tests, has_next_true_case) {
+        EXPECT_TRUE(node_base{dummy_node}.has_next());
+    }
 
+    TEST_F(method_tests, has_next_false_case) {
+        static_assert(!node_base{}.has_next());
+
+        SUCCEED();
+    }
 
 } // namespace collections::detail::forward_list::node_base_testing
