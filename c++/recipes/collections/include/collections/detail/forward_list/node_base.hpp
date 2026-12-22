@@ -13,7 +13,7 @@ namespace collections::detail::forward_list {
         // ── Constructors ────────────────────────────────────────────────────
         constexpr node_base() noexcept : next(nullptr) {}
 
-        constexpr node_base(
+        explicit constexpr node_base(
             struct node_base* const next
         ) noexcept : next(next) {}
 
