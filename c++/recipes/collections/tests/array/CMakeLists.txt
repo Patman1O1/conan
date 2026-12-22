@@ -5,6 +5,10 @@
 # Dependencies: collections::gtest_targets,
 #               collections::header
 # ─────────────────────────────────────────────────────────────────────────────
+# Target definition
+add_executable(array_tests)
+
+# Target alias
 add_executable(collections::array_tests ALIAS array_tests)
 
 # Target sources
