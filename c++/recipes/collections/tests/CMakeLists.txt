@@ -23,3 +23,4 @@ target_link_libraries(gtest_targets
 
 # ── Subdirectories ───────────────────────────────────────────────────────────
 add_subdirectory(array)
+add_subdirectory(circular_array)
