@@ -19,7 +19,7 @@
 
 // Local Includes
 #include "collections/detail/vector/concepts.hpp"
-#include "collections/detail/vector/synth_three_way_fn.hpp"
+#include "collections/detail/synth_three_way_fn.hpp"
 
 namespace collections {
     // ── `class vector` Definition ───────────────────────────────────────────
@@ -1091,7 +1091,7 @@ namespace collections {
             lhs.end(),
             rhs.begin(),
             rhs.end(),
-            detail::vector::synth_three_way
+            detail::synth_three_way
         );
     }
 
