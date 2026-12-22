@@ -1,13 +1,9 @@
-# ── Google Test ──────────────────────────────────────────────────────────────
-include(GoogleTest)
-
 # ───────────────────────────────────────────────────────────────────────────── 
 # Target: circular_array_tests
 # Alias: collections::circular_array_tests
 # Type: Executable
-# Dependencies: GTest::gtest_main,
-#               GTest::gmock_main,
-#               collections::circular_array_headers
+# Dependencies: collections::gtest_targets,
+#               collections::headers
 # ─────────────────────────────────────────────────────────────────────────────
 # Target definition
 add_executable(circular_array_tests)
@@ -27,8 +23,7 @@ target_sources(circular_array_tests
 target_link_libraries(circular_array_tests
     PRIVATE
         collections::headers
-        GTest::gtest_main
-        GTest::gmock_main
+        collections::gtest_targets
 )
 
 # Register every Google Test case with CTest. Discovery runs when the tests
