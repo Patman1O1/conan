@@ -8,12 +8,16 @@
 #include "collections/detail/forward_list/node_base.hpp"
 
 namespace collections::detail::forward_list {
+    // ── `struct node` Definition ────────────────────────────────────────────
     template<typename T>
     struct node : public node_base {
+        // ── Type Aliases ────────────────────────────────────────────────────
         using value_type = T;
 
+        // ── Fields ──────────────────────────────────────────────────────────
         value_type value;
 
+        // ── Constructors ────────────────────────────────────────────────────
         constexpr node() noexcept(
             std::is_nothrow_default_constructible_v<value_type>
         ) = default;
@@ -26,10 +30,12 @@ namespace collections::detail::forward_list {
             std::is_nothrow_move_constructible_v<value_type>
         ) = default;
 
+        // ── Destructor ──────────────────────────────────────────────────────
         constexpr ~node() noexcept(
             std::is_nothrow_destructible_v<value_type>
         ) = default;
 
+        // ── Operators ───────────────────────────────────────────────────────
         constexpr auto operator=(const struct node&) noexcept(
             std::is_nothrow_copy_assignable_v<value_type>
         ) -> struct node& = default;
