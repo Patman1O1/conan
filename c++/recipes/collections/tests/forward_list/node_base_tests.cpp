@@ -11,13 +11,11 @@
 // Local Includes
 #include "collections/detail/forward_list/node_base.hpp"
 
-namespace collections::detail::forward_list::node_base_testing
-{
+namespace collections::detail::forward_list::node_base_testing {
     // ── Using Declarations ──────────────────────────────────────────────────
     using forward_list::node_base;
 
-    namespace
-    {
+    namespace {
         // ── Constants ───────────────────────────────────────────────────────
         const auto dummy_node = reinterpret_cast<struct node_base*>(
             0xdeadbeef
