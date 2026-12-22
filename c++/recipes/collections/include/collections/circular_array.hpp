@@ -19,6 +19,7 @@
 #include "collections/detail/circular_array/concepts.hpp"
 #include "collections/detail/circular_array/iterator.hpp"
 #include "collections/detail/circular_array/storage.hpp"
+#include "collections/detail/inner_array.hpp"
 #include "collections/detail/synth_three_way_fn.hpp"
 
 namespace collections {
@@ -57,7 +58,7 @@ namespace collections {
         // ── Fields ──────────────────────────────────────────────────────────
         // A `value_type[N]`, or an empty struct when `N` is 0.
         [[no_unique_address]]
-        detail::circular_array::storage<value_type, N>::type values;
+        detail::inner_array<value_type, N>::type values;
 
         // The slot holding element 0. Always less than `N`, or 0 when `N` is.
         size_type offset = 0;
