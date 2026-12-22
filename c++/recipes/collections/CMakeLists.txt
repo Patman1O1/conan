@@ -1,7 +1,7 @@
 # ── Information ──────────────────────────────────────────────────────────────
 cmake_minimum_required(VERSION 4.3.0)
-project("vector"
-        VERSION 0.2.0
+project("collections"
+        VERSION 0.1.0
         DESCRIPTION ""
         LANGUAGES CXX
 )
@@ -25,8 +25,8 @@ if(PROJECT_IS_TOP_LEVEL)
 
     # Link compile_commands.json into .clang/ for clangd. Packaging recipes
     # (e.g. Conan Center) turn this off so the build never writes to sources.
-    option(VECTOR_CLANGD_SYMLINK "Symlink compile_commands.json into .clang/" ON)
-    if(VECTOR_CLANGD_SYMLINK)
+    option(COLLECTIONS_CLANGD_SYMLINK "Symlink compile_commands.json into .clang/" ON)
+    if(COLLECTIONS_CLANGD_SYMLINK)
         file(MAKE_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/.clang)
         execute_process(
             COMMAND ${CMAKE_COMMAND} -E create_symlink
@@ -70,50 +70,47 @@ if(NOT CMAKE_SKIP_INSTALL_RULES)
 endif()
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Target: vector_headers
-# Alias: collections::vector_headers
+# Target: headers
+# Alias: collections::headers
 # Type: Interface Library
 # ───────────────────────────────────────────────────────────────────────────── 
 # Target definition
-add_library(vector_headers INTERFACE)
+add_library(headers INTERFACE)
 
 # Target alias
-add_library(collections::vector_headers 
-    ALIAS
-        vector_headers
-)
+add_library(collections::headers ALIAS headers)
 
 # Target headers
-target_include_directories(vector_headers
+target_include_directories(headers
     INTERFACE
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Target: vector
-# Alias: collections::vector
+# Target: collections
+# Alias: collections::collections
 # Type: Interface Library
-# Dependencies: collections::vector_headers
+# Dependencies: collections::collections_headers
 # ─────────────────────────────────────────────────────────────────────────────
 # Target definition
-add_library(vector INTERFACE)
+add_library(collections INTERFACE)
 
 # Target alias
-add_library(collections::vector
+add_library(collections::collections
     ALIAS
-        vector
+        collections
 )
 
 # Target dependencies
-target_link_libraries(vector
+target_link_libraries(collections
     INTERFACE
-        collections::vector_headers
+        collections::headers
 )
 
 # Target properties
-set_target_properties(vector PROPERTIES
-        OUTPUT_NAME vector
+set_target_properties(collections PROPERTIES
+        OUTPUT_NAME collections
         VERSION ${PROJECT_VERSION}
         SOVERSION ${PROJECT_VERSION_MAJOR}
         CXX_VISIBILITY_PRESET hidden
@@ -121,12 +118,12 @@ set_target_properties(vector PROPERTIES
 )
 
 if(NOT CMAKE_SKIP_INSTALL_RULES)
-    # Install vector
-    install(TARGETS vector
-            RUNTIME COMPONENT vector
-            LIBRARY COMPONENT vector
-            NAMELINK_COMPONENT vector
-            ARCHIVE COMPONENT vector
+    # Install collections
+    install(TARGETS collections
+            RUNTIME COMPONENT collections
+            LIBRARY COMPONENT collections
+            NAMELINK_COMPONENT collections
+            ARCHIVE COMPONENT collections
             INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 endif()
 
