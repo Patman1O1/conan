@@ -22,6 +22,8 @@ namespace collections::detail::forward_list::node_base_testing {
         class destructor_tests : public ::testing::Test {};
 
         class operator_tests : public ::testing::Test {};
+
+        class method_tests : public ::testing::Test {};
     } // namespace
 
     // ── Constructor Tests ───────────────────────────────────────────────────
@@ -161,5 +163,10 @@ namespace collections::detail::forward_list::node_base_testing {
 
         SUCCEED();
     }
+
+    // ── Operator Tests ──────────────────────────────────────────────────────
+
+    // ── Method Tests ────────────────────────────────────────────────────────
+
 
 } // namespace collections::detail::forward_list::node_base_testing
