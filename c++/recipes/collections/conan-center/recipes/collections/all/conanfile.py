@@ -8,12 +8,12 @@ import os
 required_conan_version = ">=2.1"
 
 
-class VectorConan(ConanFile):
-    name = "vector"
+class CollectionsConan(ConanFile):
+    name = "collections"
     description = ""
     license = "MIT"
     url = "https://github.com/conan-io/conan-center-index"
-    homepage = "https://github.com/OWNER/vector"
+    homepage = "https://github.com/OWNER/collections"
     # TODO: use the topics listed on the upstream repository
     topics = ("header-only",)
     package_type = "header-library"
@@ -44,7 +44,7 @@ class VectorConan(ConanFile):
         copy(self, "*.hpp", os.path.join(self.source_folder, "include"), os.path.join(self.package_folder, "include"))
 
     def package_info(self):
-        self.cpp_info.set_property("cmake_file_name", "vector")
-        self.cpp_info.set_property("cmake_target_name", "collections::vector")
+        self.cpp_info.set_property("cmake_file_name", "collections")
+        self.cpp_info.set_property("cmake_target_name", "collections::collections")
         self.cpp_info.bindirs = []
         self.cpp_info.libdirs = []

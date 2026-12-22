@@ -5,7 +5,6 @@
 #include <iostream>
 
 // Local Includes
-#include <collections/vector.hpp>
 
 auto main() -> int {
     std::println(std::cout, "Hello world!");
