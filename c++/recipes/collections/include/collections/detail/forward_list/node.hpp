@@ -32,11 +32,11 @@ namespace collections::detail::forward_list {
 
         constexpr auto operator=(const struct node&) noexcept(
             std::is_nothrow_copy_assignable_v<value_type>
-        ) -> struct node_base& = default;
+        ) -> struct node& = default;
 
         constexpr auto operator=(struct node&&) noexcept(
             std::is_nothrow_move_assignable_v<value_type>
-        ) -> struct node_base& = default;
+        ) -> struct node& = default;
 
         [[nodiscard]]
         friend constexpr auto operator==(
