@@ -142,4 +142,24 @@ namespace collections::detail::forward_list::node_base_testing {
         EXPECT_EQ(src.next, nullptr);
         EXPECT_EQ(dst.next, next);
     }
+
+    // ── Destructor Tests ────────────────────────────────────────────────────
+    TEST_F(destructor_tests, is_destructible) {
+        static_assert(std::is_destructible_v<struct node_base>);
+
+        SUCCEED();
+    }
+
+    TEST_F(destructor_tests, is_trivial) {
+        static_assert(std::is_trivially_destructible_v<struct node_base>);
+
+        SUCCEED();
+    }
+
+    TEST_F(destructor_tests, is_nothrow) {
+        static_assert(std::is_nothrow_destructible_v<struct node_base>);
+
+        SUCCEED();
+    }
+
 } // namespace collections::detail::forward_list::node_base_testing
