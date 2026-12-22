@@ -43,9 +43,10 @@ namespace collections::detail::forward_list {
         }
 
         [[nodiscard]]
-        constexpr auto operator==(
+        friend constexpr auto operator==(
+            const struct node_base&,
             const struct node_base&
-        ) const noexcept -> bool = default;
+        ) noexcept -> bool = default;
 
         // ── Methods ─────────────────────────────────────────────────────────
         [[nodiscard]]
