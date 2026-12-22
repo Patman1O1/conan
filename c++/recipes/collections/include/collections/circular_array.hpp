@@ -18,7 +18,6 @@
 // Local Includes
 #include "collections/detail/circular_array/concepts.hpp"
 #include "collections/detail/circular_array/iterator.hpp"
-#include "collections/detail/circular_array/storage.hpp"
 #include "collections/detail/inner_array.hpp"
 #include "collections/detail/synth_three_way_fn.hpp"
 
