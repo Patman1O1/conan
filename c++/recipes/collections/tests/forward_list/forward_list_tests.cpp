@@ -18,8 +18,8 @@
 #include <vector>
 
 // Google Test Includes
-#include <gtest/gtest.h>
 #include <gmock/gmock.h>
+#include <gtest/gtest.h>
 
 // Local Includes
 #include <collections/forward_list.hpp>
