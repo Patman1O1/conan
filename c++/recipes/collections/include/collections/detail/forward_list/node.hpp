@@ -3,6 +3,7 @@
 
 // ISO C++ Includes
 #include <type_traits>
+#include <utility>
 
 // Local Includes
 #include "collections/detail/forward_list/node_base.hpp"
@@ -14,6 +15,10 @@ namespace collections::detail::forward_list {
         // ── Type Aliases ────────────────────────────────────────────────────
         using value_type = T;
 
+        using reference = value_type&;
+
+        using const_reference = const value_type&;
+
         // ── Fields ──────────────────────────────────────────────────────────
         value_type value;
 
@@ -21,6 +26,15 @@ namespace collections::detail::forward_list {
         constexpr node() noexcept(
             std::is_nothrow_default_constructible_v<value_type>
         ) = default;
+
+        template<typename... Args>
+        requires std::is_constructible_v<value_type, Args...>
+        explicit constexpr node(
+            const std::in_place_t,
+            Args&&... args
+        ) noexcept(
+            std::is_nothrow_constructible_v<value_type, Args...>
+        ) : value(std::forward<Args>(args)...) {}
 
         constexpr node(const struct node&) noexcept(
             std::is_nothrow_copy_constructible_v<value_type>
@@ -48,7 +62,7 @@ namespace collections::detail::forward_list {
         friend constexpr auto operator==(
             const struct node& lhs,
             const struct node& rhs
-        ) noexcept(noexcept(lhs == rhs)) -> bool = default;
+        ) noexcept(noexcept(lhs.value == rhs.value)) -> bool = default;
     };
 } // namespace collections::detail::forward_list
 
