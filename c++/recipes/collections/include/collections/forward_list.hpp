@@ -10,6 +10,7 @@
 // Local Includes
 
 namespace collections {
+    // ── `class forward_list` Definition ─────────────────────────────────────
     template<typename T, typename Allocator = std::allocator<T>>
     class forward_list {
     public:
