@@ -19,3 +19,9 @@ target_link_libraries(array_tests
         collections::gtest_targets
         collections::headers
 )
+
+# Register every Google Test case with CTest. Discovery runs when the tests
+# run, in the same environment, so shared libraries from Conan are found.
+gtest_discover_tests(array_tests
+    DISCOVERY_MODE PRE_TEST
+)
