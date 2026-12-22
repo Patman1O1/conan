@@ -2,9 +2,9 @@ from conan import ConanFile
 from conan.tools.cmake import CMake, CMakeToolchain, CMakeDeps, cmake_layout
 import os
 
-class Vector(ConanFile):
-    name = "vector"
-    version = "0.2.0"
+class Collections(ConanFile):
+    name = "collections"
+    version = "0.1.0"
     author = "Patman1O1"
     description = ""
 
@@ -51,6 +51,6 @@ class Vector(ConanFile):
     def package(self) -> None: CMake(self).install()
 
     def package_info(self) -> None:
-        self.cpp_info.set_property("cmake_target_name", "collections::vector")
+        self.cpp_info.set_property("cmake_target_name", "collections::collections")
         self.cpp_info.bindirs = []
         self.cpp_info.libdirs = []
