@@ -6,8 +6,6 @@
 
 namespace collections::detail {
     // ── `struct inner_array` Definition ─────────────────────────────────────
-    // Where an `array<T, N>` keeps its elements. A C array can't have zero
-    // elements, so an empty array keeps an empty struct instead.
     template<typename T, std::size_t N>
     struct inner_array {
         // ── Type Aliases ────────────────────────────────────────────────────
