@@ -16,6 +16,11 @@ namespace collections::detail::forward_list::node_base_testing {
     using forward_list::node_base;
 
     namespace {
+        // ── Constants ───────────────────────────────────────────────────────
+        const auto dummy_node = reinterpret_cast<struct node_base*>(
+            0xdeadbeef
+        );
+
         // ── Test Fixtures ───────────────────────────────────────────────────
         class constructor_tests : public ::testing::Test {};
 
@@ -86,9 +91,7 @@ namespace collections::detail::forward_list::node_base_testing {
     }
 
     TEST_F(constructor_tests, next_constructor_initializes_next) {
-        const auto next = reinterpret_cast<struct node_base*>(0xdeadbeef);
-
-        EXPECT_EQ(node_base(next).next, next);
+        EXPECT_EQ(node_base(dummy_node).next, dummy_node);
     }
 
     TEST_F(constructor_tests, copy_constructor_is_constructible) {
@@ -132,17 +135,16 @@ namespace collections::detail::forward_list::node_base_testing {
     }
 
     TEST_F(constructor_tests, move_constructor_steals_resources) {
-        const auto next = reinterpret_cast<struct node_base*>(0xdeadbeef);
-        struct node_base src = {next};
+        auto src = node_base{dummy_node};
 
         // Test before the move
-        EXPECT_EQ(src.next, next);
+        EXPECT_EQ(src.next, dummy_node);
 
         const struct node_base dst = std::move(src);
 
         // Test after the move
         EXPECT_EQ(src.next, nullptr);
-        EXPECT_EQ(dst.next, next);
+        EXPECT_EQ(dst.next, dummy_node);
     }
 
     // ── Destructor Tests ────────────────────────────────────────────────────
@@ -165,6 +167,76 @@ namespace collections::detail::forward_list::node_base_testing {
     }
 
     // ── Operator Tests ──────────────────────────────────────────────────────
+    TEST_F(operator_tests, copy_assignment_is_assignable) {
+        static_assert(std::is_copy_assignable_v<struct node_base>);
+
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, copy_assignment_is_trivial) {
+        static_assert(std::is_trivially_copy_assignable_v<struct node_base>);
+
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, copy_assignment_is_nothrow) {
+        static_assert(std::is_nothrow_copy_assignable_v<struct node_base>);
+
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, move_assignment_is_assignable) {
+        static_assert(std::is_move_assignable_v<struct node_base>);
+
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, move_assignment_is_not_trivial) {
+        static_assert(!std::is_trivially_move_assignable_v<struct node_base>);
+
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, move_assignment_is_nothrow) {
+        static_assert(std::is_nothrow_move_assignable_v<struct node_base>);
+
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, move_assignment_steals_resources) {
+        struct node_base src{dummy_node};
+        struct node_base dst;
+
+        EXPECT_EQ(src.next, dummy_node);
+
+        dst = std::move(src);
+
+        EXPECT_EQ(src.next, nullptr);
+        EXPECT_EQ(dst.next, dummy_node);
+    }
+
+    TEST_F(operator_tests, move_assignment_handles_self_move) {
+        struct node_base node(dummy_node);
+        struct node_base& alias = node;
+
+        node = std::move(alias);
+
+        EXPECT_EQ(node.next, dummy_node);
+    }
+
+    TEST_F(operator_tests, equals_operator_true_case) {
+        static_assert(node_base{} == node_base{});
+
+        EXPECT_TRUE(node_base{dummy_node} == node_base{dummy_node});
+
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, equals_operator_false_case) {
+        EXPECT_FALSE(node_base{} == node_base{dummy_node});
+
+        EXPECT_FALSE(node_base{dummy_node} == node_base{});
+    }
 
     // ── Method Tests ────────────────────────────────────────────────────────
 
