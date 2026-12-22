@@ -1,3 +1,6 @@
+# ── Google Test ──────────────────────────────────────────────────────────────
+include(GoogleTest)
+
 # ───────────────────────────────────────────────────────────────────────────── 
 # Target: gtest_targets
 # Alias: collections::collections_test
