@@ -64,7 +64,8 @@ namespace collections::detail::forward_list {
 
     public:
         // ── Constructors ────────────────────────────────────────────────────
-        constexpr node_handle() noexcept : node_(nullptr) {}
+        constexpr node_handle() noexcept : node_(nullptr),
+                                           alloc_(std::nullopt) {}
 
         constexpr node_handle(const class node_handle&) noexcept = delete;
 
