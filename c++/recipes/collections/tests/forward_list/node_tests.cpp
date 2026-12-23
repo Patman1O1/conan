@@ -1,6 +1,7 @@
 // ISO C Includes
 
 // ISO C++ Includes
+#include <string>
 #include <type_traits>
 #include <utility>
 
@@ -35,12 +36,28 @@ namespace collections::detail::forward_list::node_testing {
     TEST_F(constructor_tests, default_constructor_is_default_constructible) {
         static_assert(std::is_default_constructible_v<struct node<int>>);
 
+        static_assert(std::is_default_constructible_v<struct node<double>>);
+
+        static_assert(
+            std::is_default_constructible_v<struct node<std::string>>
+        );
+
         SUCCEED();
     }
 
     TEST_F(constructor_tests, default_constructor_is_not_trival) {
         static_assert(
             !std::is_trivially_default_constructible_v<struct node<int>>
+        );
+
+        static_assert(
+            !std::is_trivially_default_constructible_v<struct node<double>>
+        );
+
+        static_assert(
+            !std::is_trivially_default_constructible_v<
+                struct node<std::string>
+            >
         );
 
         SUCCEED();
@@ -51,56 +68,137 @@ namespace collections::detail::forward_list::node_testing {
             std::is_nothrow_default_constructible_v<struct node<int>>
         );
 
+        static_assert(
+            std::is_nothrow_default_constructible_v<struct node<double>>
+        );
+
+        static_assert(
+            std::is_nothrow_default_constructible_v<struct node<std::string>>
+        );
+
         SUCCEED();
     }
 
-    TEST_F(constructor_tests, default_constructor_initializes_next) {
-        static_assert(node<int>().next == nullptr);
+    TEST_F(constructor_tests, default_constructor_initializes_values) {
+        static_assert(node<int>{}.value == 0);
+        static_assert(node<int>{}.next == nullptr);
+
+        static_assert(node<double>{}.value == 0.0);
+        static_assert(node<double>{}.next == nullptr);
+
+        static_assert(node<std::string>{}.value.empty());
+        static_assert(node<std::string>{}.next == nullptr);
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, const_ref_constructor_is_constructible) {
+        static_assert(std::is_constructible_v<struct node<int>, const int&>);
+
+        static_assert(
+            std::is_constructible_v<struct node<double>, const double&>
+        );
+
+        static_assert(
+            std::is_constructible_v<
+                struct node<std::string>,
+                const std::string&
+            >
+        );
 
         SUCCEED();
     }
 
     TEST_F(constructor_tests, copy_constructor_is_trivial) {
         static_assert(
-            std::is_trivially_copy_constructible_v<struct node_base>
+            std::is_trivially_copy_constructible_v<struct node<int>>
+        );
+
+        static_assert(
+           std::is_trivially_copy_constructible_v<struct node<double>>
+        );
+
+        static_assert(
+           std::is_trivially_copy_constructible_v<struct node<const char*>>
         );
 
         SUCCEED();
     }
 
     TEST_F(constructor_tests, copy_constructor_is_nothrow) {
-        static_assert(std::is_nothrow_copy_constructible_v<struct node_base>);
+        static_assert(std::is_nothrow_copy_constructible_v<struct node<int>>);
+
+        static_assert(
+            std::is_nothrow_copy_constructible_v<struct node<double>>
+        );
+
+        static_assert(
+            std::is_nothrow_copy_constructible_v<struct node<const char*>>
+        );
 
         SUCCEED();
     }
 
     TEST_F(constructor_tests, move_constructor_is_constructible) {
-        static_assert(std::is_move_constructible_v<struct node_base>);
+        static_assert(std::is_move_constructible_v<struct node<int>>);
+
+        static_assert(std::is_move_constructible_v<struct node<double>>);
+
+        static_assert(std::is_move_constructible_v<struct node<std::string>>);
 
         SUCCEED();
     }
 
     TEST_F(constructor_tests, move_constructor_is_not_trivial) {
         static_assert(
-            !std::is_trivially_move_constructible_v<struct node_base>
+            !std::is_trivially_move_constructible_v<struct node<int>>
+        );
+
+        static_assert(
+            !std::is_trivially_move_constructible_v<struct node<double>>
+        );
+
+        static_assert(
+            !std::is_trivially_move_constructible_v<struct node<std::string>>
         );
 
         SUCCEED();
     }
 
     TEST_F(constructor_tests, move_constructor_is_nothrow) {
-        static_assert(std::is_nothrow_move_constructible_v<struct node_base>);
+        static_assert(std::is_nothrow_move_constructible_v<struct node<int>>);
+
+        static_assert(
+            std::is_nothrow_move_constructible_v<struct node<double>>
+        );
+
+        static_assert(
+            std::is_nothrow_move_constructible_v<struct node<std::string>>
+        );
 
         SUCCEED();
     }
 
     TEST_F(constructor_tests, move_constructor_steals_resources) {
+        struct node<int> src{0, dummy_node};
 
+        // Test before the move
+        EXPECT_EQ(src.next, dummy_node);
+
+        struct node<int> dst = std::move(src);
+
+        // Test after the move
+        EXPECT_EQ(src.next, nullptr);
+        EXPECT_EQ(dst.next, dummy_node);
     }
 
     // ── Destructor Tests ────────────────────────────────────────────────────
     TEST_F(destructor_tests, is_destructible) {
         static_assert(std::is_destructible_v<struct node<int>>);
+
+        static_assert(std::is_destructible_v<struct node<double>>);
+
+        static_assert(std::is_destructible_v<struct node<std::string>>);
 
         SUCCEED();
     }
@@ -108,11 +206,23 @@ namespace collections::detail::forward_list::node_testing {
     TEST_F(destructor_tests, is_trivial) {
         static_assert(std::is_trivially_destructible_v<struct node<int>>);
 
+        static_assert(std::is_trivially_destructible_v<struct node<double>>);
+
+        static_assert(
+            std::is_trivially_destructible_v<struct node<const char*>>
+        );
+
         SUCCEED();
     }
 
     TEST_F(destructor_tests, is_nothrow) {
         static_assert(std::is_nothrow_destructible_v<struct node<int>>);
+
+        static_assert(std::is_nothrow_destructible_v<struct node<double>>);
+
+        static_assert(
+            std::is_nothrow_destructible_v<struct node<std::string>>
+        );
 
         SUCCEED();
     }
@@ -121,11 +231,23 @@ namespace collections::detail::forward_list::node_testing {
     TEST_F(operator_tests, copy_assignment_is_assignable) {
         static_assert(std::is_copy_assignable_v<struct node<int>>);
 
+        static_assert(std::is_copy_assignable_v<struct node<double>>);
+
+        static_assert(std::is_copy_assignable_v<struct node<std::string>>);
+
         SUCCEED();
     }
 
     TEST_F(operator_tests, copy_assignment_is_trivial) {
         static_assert(std::is_trivially_copy_assignable_v<struct node<int>>);
+
+        static_assert(
+            std::is_trivially_copy_assignable_v<struct node<double>>
+        );
+
+        static_assert(
+            std::is_trivially_copy_assignable_v<struct node<const char*>>
+        );
 
         SUCCEED();
     }
@@ -133,17 +255,35 @@ namespace collections::detail::forward_list::node_testing {
     TEST_F(operator_tests, copy_assignment_is_nothrow) {
         static_assert(std::is_nothrow_copy_assignable_v<struct node<int>>);
 
+        static_assert(std::is_nothrow_copy_assignable_v<struct node<double>>);
+
+        static_assert(
+            std::is_nothrow_copy_assignable_v<struct node<const char*>>
+        );
+
         SUCCEED();
     }
 
     TEST_F(operator_tests, move_assignment_is_assignable) {
         static_assert(std::is_move_assignable_v<struct node<int>>);
 
+        static_assert(std::is_move_assignable_v<struct node<double>>);
+
+        static_assert(std::is_move_assignable_v<struct node<std::string>>);
+
         SUCCEED();
     }
 
     TEST_F(operator_tests, move_assignment_is_not_trivial) {
         static_assert(!std::is_trivially_move_assignable_v<struct node<int>>);
+
+        static_assert(
+            !std::is_trivially_move_assignable_v<struct node<double>>
+        );
+
+        static_assert(
+            !std::is_trivially_move_assignable_v<struct node<std::string>>
+        );
 
         SUCCEED();
     }
@@ -155,7 +295,20 @@ namespace collections::detail::forward_list::node_testing {
     }
 
     TEST_F(operator_tests, move_assignment_steals_resources) {
+        struct node<int> src{0, dummy_node};
+        struct node<int> dst;
 
+        // Test before move
+        EXPECT_EQ(src.next, dummy_node);
+        EXPECT_EQ(dst.next, nullptr);
+
+        dst = std::move(src);
+
+        // Test after move
+        EXPECT_EQ(src.next, nullptr);
+        EXPECT_EQ(dst.next, dummy_node);
+
+        SUCCEED();
     }
 
     TEST_F(operator_tests, move_assignment_handles_self_move) {
