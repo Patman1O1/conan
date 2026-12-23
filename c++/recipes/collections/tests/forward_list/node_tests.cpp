@@ -109,6 +109,75 @@ namespace collections::detail::forward_list::node_testing {
         SUCCEED();
     }
 
+    TEST_F(constructor_tests, const_ref_constructor_is_not_trivial) {
+        static_assert(
+            !std::is_trivially_constructible_v<struct node<int>, const int&>
+        );
+
+        static_assert(
+            !std::is_trivially_constructible_v<
+                struct node<double>,
+                const double&
+            >
+        );
+
+        static_assert(
+            !std::is_trivially_constructible_v<
+                struct node<std::string>,
+                const std::string&
+            >
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, const_ref_constructor_is_nothrow) {
+        static_assert(
+            std::is_nothrow_constructible_v<struct node<int>, const int&>
+        );
+
+        static_assert(
+            std::is_nothrow_constructible_v<
+                struct node<double>,
+                const double&
+            >
+        );
+
+        static_assert(
+            std::is_nothrow_constructible_v<
+                struct node<std::string>,
+                const std::string&
+            >
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, const_ref_constructor_initializes_values) {
+        static_assert(node{1}.value == 1);
+        static_assert(node{1}.next == nullptr);
+
+        static_assert(node{3.14}.value == 3.14);
+        static_assert(node{3.14}.next == nullptr);
+
+        EXPECT_EQ(
+            node{std::string{"Hello world"}}.value,
+            std::string{"Hello world"}
+        );
+        EXPECT_EQ(
+            node{std::string{"Hello world"}}.next,
+            nullptr
+        );
+    }
+
+    TEST_F(constructor_tests, emplace_constructor_is_constructible) {
+        static_assert(
+            std::is_constructible_v<struct node<int>, std::in_place_t, int>
+        );
+
+        SUCCEED();
+    }
+
     TEST_F(constructor_tests, copy_constructor_is_trivial) {
         static_assert(
             std::is_trivially_copy_constructible_v<struct node<int>>
@@ -290,6 +359,12 @@ namespace collections::detail::forward_list::node_testing {
 
     TEST_F(operator_tests, move_assignment_is_nothrow) {
         static_assert(std::is_nothrow_move_assignable_v<struct node<int>>);
+
+        static_assert(std::is_nothrow_move_assignable_v<struct node<double>>);
+
+        static_assert(
+            std::is_nothrow_move_assignable_v<struct node<std::string>>
+        );
 
         SUCCEED();
     }
