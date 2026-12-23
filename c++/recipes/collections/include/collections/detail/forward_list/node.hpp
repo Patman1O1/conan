@@ -40,9 +40,10 @@ namespace collections::detail::forward_list {
             std::is_nothrow_copy_constructible_v<value_type>
         ) = default;
 
-        constexpr node(struct node&&) noexcept(
+        constexpr node(struct node&& other) noexcept(
             std::is_nothrow_move_constructible_v<value_type>
-        ) = default;
+        ) : node_base(std::exchange(other.next, nullptr)),
+            value(std::move(other.value)) {}
 
         // ── Destructor ──────────────────────────────────────────────────────
         constexpr ~node() noexcept(
@@ -54,9 +55,18 @@ namespace collections::detail::forward_list {
             std::is_nothrow_copy_assignable_v<value_type>
         ) -> struct node& = default;
 
-        constexpr auto operator=(struct node&&) noexcept(
+        constexpr auto operator=(struct node&& other) noexcept(
             std::is_nothrow_move_assignable_v<value_type>
-        ) -> struct node& = default;
+        ) -> struct node& {
+            if (this == &other) [[unlikely]] {
+                return *this;
+            }
+
+            this->next = std::exchange(other.next, nullptr);
+            this->value = std::move(other.value);
+
+            return *this;
+        }
 
         [[nodiscard]]
         friend constexpr auto operator==(
