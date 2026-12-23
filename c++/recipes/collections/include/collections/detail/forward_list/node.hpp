@@ -25,7 +25,11 @@ namespace collections::detail::forward_list {
         // ── Constructors ────────────────────────────────────────────────────
         constexpr node() noexcept(
             std::is_nothrow_default_constructible_v<value_type>
-        ) = default;
+        ) : node_base(nullptr), value() {}
+
+        explicit constexpr node(const_reference value) noexcept(
+            std::is_copy_constructible_v<value_type>
+        ) : value(value) {}
 
         template<typename... Args>
         requires std::is_constructible_v<value_type, Args...>
@@ -35,6 +39,23 @@ namespace collections::detail::forward_list {
         ) noexcept(
             std::is_nothrow_constructible_v<value_type, Args...>
         ) : value(std::forward<Args>(args)...) {}
+
+        constexpr node(
+            const_reference value,
+            struct node_base* const next
+        ) noexcept(
+            std::is_copy_constructible_v<value_type>
+        ) : node_base(next), value(value) {}
+
+        template<typename... Args>
+        requires std::is_constructible_v<value_type, Args...>
+        explicit constexpr node(
+            struct node_base* const next,
+            const std::in_place_t,
+            Args&&... args
+        ) noexcept(
+            std::is_nothrow_constructible_v<value_type, Args...>
+        ) : node_base(next), value(std::forward<Args>(args)...) {}
 
         constexpr node(const struct node&) noexcept(
             std::is_nothrow_copy_constructible_v<value_type>
