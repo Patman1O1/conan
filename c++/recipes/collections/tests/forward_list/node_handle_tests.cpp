@@ -509,4 +509,43 @@ namespace collections::detail::forward_list::node_handle_testing {
 
         SUCCEED();
     }
+
+    TEST_F(method_tests, value_non_empty_nodes) {
+        EXPECT_NO_THROW(
+            static_cast<void>(
+                forward_list<int>::construct_handle(101).value()
+            )
+        );
+
+        EXPECT_NO_THROW(
+            static_cast<void>(
+                forward_list<double>::construct_handle(3.14).value()
+            )
+        );
+
+        EXPECT_NO_THROW(
+            static_cast<void>(
+                forward_list<std::string>::construct_handle(
+                    std::string("hello")
+                ).value()
+            )
+        );
+    }
+
+    TEST_F(method_tests, value_empty_nodes) {
+        EXPECT_THROW(
+            static_cast<void>(node_handle<int>{}.value()),
+            std::runtime_error
+        );
+
+        EXPECT_THROW(
+            static_cast<void>(node_handle<double>{}.value()),
+            std::runtime_error
+        );
+
+        EXPECT_THROW(
+            static_cast<void>(node_handle<std::string>{}.value()),
+            std::runtime_error
+        );
+    }
 } // namespace collections::detail::forward_list::node_handle_testing
