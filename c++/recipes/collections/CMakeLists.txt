@@ -41,6 +41,7 @@ if(PROJECT_IS_TOP_LEVEL)
     set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 
     # Project Options
+    option(BUILD_BENCHMARKS "Build the project's benchmark suite" OFF)
     option(BUILD_TESTS "Build the project's test suite" OFF)
 
     # Set default build type if not specified
@@ -56,6 +57,10 @@ if(PROJECT_IS_TOP_LEVEL)
 endif()
 
 # ── Dependencies ─────────────────────────────────────────────────────────────
+if(BUILD_BENCHMARKS)
+    find_package(benchmark REQUIRED)
+endif()
+
 if(BUILD_TESTS)
     find_package(GTest REQUIRED)
 endif()
@@ -128,6 +133,10 @@ if(NOT CMAKE_SKIP_INSTALL_RULES)
 endif()
 
 # ── Subdirectories ───────────────────────────────────────────────────────────
+if(BUILD_BENCHMARKS)
+    add_subdirectory(benchmarks)
+endif()
+
 if(BUILD_TESTS)
     # Register tests with CTest here, at the top level, so that running
     # `ctest` in the build directory finds them.
