@@ -47,7 +47,7 @@ namespace collections {
         using node_handle_type = node_handle<value_type, allocator_type>;
 
         // ── Methods ─────────────────────────────────────────────────────────
-        static auto construct_handle(
+        static constexpr auto construct_handle(
             const_reference value
         ) -> node_handle_type {
             const allocator_type alloc{};
@@ -94,8 +94,8 @@ namespace collections::detail::forward_list::node_handle_testing {
 
         // ── Functions ───────────────────────────────────────────────────────
         template<typename T>
-        void expect_move_steals(const T& value) {
-            class node_handle<T> src = forward_list<T>::construct_handle(
+        void expect_move_constructor_steals(const T& value) {
+            node_handle<T> src = forward_list<T>::construct_handle(
                 value
             );
 
@@ -110,6 +110,34 @@ namespace collections::detail::forward_list::node_handle_testing {
             EXPECT_FALSE(dst.empty());
             EXPECT_EQ(dst.value(), value);
             EXPECT_NE(dst.try_get_allocator(), std::nullopt);
+        }
+
+        template<typename T>
+        void expect_move_assignment_steals(const T& value) {
+            node_handle<T> src = forward_list<T>::construct_handle(value);
+            node_handle<T> dst;
+
+            // Test before move
+            EXPECT_FALSE(src.empty());
+            EXPECT_TRUE(dst.empty());
+
+            EXPECT_NE(src.try_get_allocator(), std::nullopt);
+            EXPECT_EQ(dst.try_get_allocator(), std::nullopt);
+
+            EXPECT_EQ(src.value(), value);
+            EXPECT_THROW(static_cast<void>(dst.value()), std::runtime_error);
+
+            dst = std::move(src);
+
+            // Test after move
+            EXPECT_TRUE(src.empty());
+            EXPECT_FALSE(dst.empty());
+
+            EXPECT_EQ(src.try_get_allocator(), std::nullopt);
+            EXPECT_NE(dst.try_get_allocator(), std::nullopt);
+
+            EXPECT_THROW(static_cast<void>(src.value()), std::runtime_error);
+            EXPECT_EQ(dst.value(), value);
         }
     } // namespace
 
@@ -192,12 +220,12 @@ namespace collections::detail::forward_list::node_handle_testing {
     }
 
     TEST_F(constructor_tests, move_constructor_is_constructible) {
-        static_assert(std::is_move_constructible_v<class node_handle<int>>);
+        static_assert(std::is_move_constructible_v<node_handle<int>>);
 
-        static_assert(std::is_move_constructible_v<class node_handle<double>>);
+        static_assert(std::is_move_constructible_v<node_handle<double>>);
 
         static_assert(
-            std::is_move_constructible_v<class node_handle<std::string>>
+            std::is_move_constructible_v<node_handle<std::string>>
         );
 
         SUCCEED();
@@ -205,16 +233,16 @@ namespace collections::detail::forward_list::node_handle_testing {
 
     TEST_F(constructor_tests, move_constructor_is_not_trivial) {
         static_assert(
-            !std::is_trivially_move_constructible_v<class node_handle<int>>
+            !std::is_trivially_move_constructible_v<node_handle<int>>
         );
 
         static_assert(
-            !std::is_trivially_move_constructible_v<class node_handle<double>>
+            !std::is_trivially_move_constructible_v<node_handle<double>>
         );
 
         static_assert(
             !std::is_trivially_move_constructible_v<
-                class node_handle<std::string>
+                node_handle<std::string>
             >
         );
 
@@ -222,17 +250,15 @@ namespace collections::detail::forward_list::node_handle_testing {
     }
 
     TEST_F(constructor_tests, move_constructor_is_nothrow) {
-        static_assert(
-            std::is_nothrow_move_constructible_v<class node_handle<int>>
-        );
+        static_assert(std::is_nothrow_move_constructible_v<node_handle<int>>);
 
         static_assert(
-            std::is_nothrow_move_constructible_v<class node_handle<double>>
+            std::is_nothrow_move_constructible_v<node_handle<double>>
         );
 
         static_assert(
             std::is_nothrow_move_constructible_v<
-                class node_handle<std::string>
+                node_handle<std::string>
             >
         );
 
@@ -240,9 +266,9 @@ namespace collections::detail::forward_list::node_handle_testing {
     }
 
     TEST_F(constructor_tests, move_constructor_steals_resources) {
-        expect_move_steals<int>(101);
-        expect_move_steals<double>(3.14);
-        expect_move_steals<std::string>(std::string("hello"));
+        expect_move_constructor_steals<int>(101);
+        expect_move_constructor_steals<double>(3.14);
+        expect_move_constructor_steals<std::string>(std::string("hello"));
     }
 
     // ── Destructor Tests ────────────────────────────────────────────────────
@@ -279,7 +305,80 @@ namespace collections::detail::forward_list::node_handle_testing {
     }
 
     // ── Operator Tests ──────────────────────────────────────────────────────
+    TEST_F(operator_tests, copy_assignment_is_not_copy_assignable) {
+        static_assert(!std::is_copy_assignable_v<node_handle<int>>);
 
+        static_assert(!std::is_copy_assignable_v<node_handle<double>>);
+
+        static_assert(!std::is_copy_assignable_v<node_handle<std::string>>);
+
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, move_assignment_is_move_assignable) {
+        static_assert(std::is_move_assignable_v<node_handle<int>>);
+
+        static_assert(std::is_move_assignable_v<node_handle<double>>);
+
+        static_assert(std::is_move_assignable_v<node_handle<std::string>>);
+
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, move_assignment_is_not_trivial) {
+        static_assert(!std::is_trivially_move_assignable_v<node_handle<int>>);
+
+        static_assert(
+            !std::is_trivially_move_assignable_v<node_handle<double>>
+        );
+
+        static_assert(
+            !std::is_trivially_move_assignable_v<node_handle<std::string>>
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, move_assignment_is_nothrow) {
+        static_assert(std::is_nothrow_move_assignable_v<node_handle<int>>);
+
+        static_assert(std::is_nothrow_move_assignable_v<node_handle<double>>);
+
+        static_assert(
+            std::is_nothrow_move_assignable_v<node_handle<std::string>>
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, move_assignment_steals_resources) {
+        expect_move_assignment_steals<int>(101);
+        expect_move_assignment_steals<double>(3.14);
+        expect_move_assignment_steals<std::string>(std::string("hello"));
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, bool_operator_non_empty_nodes) {
+        static_assert(forward_list<int>::construct_handle(101));
+
+        static_assert(forward_list<double>::construct_handle(3.14));
+
+        static_assert(
+            forward_list<std::string>::construct_handle(std::string("hello"))
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, bool_operator_empty_nodes) {
+        static_assert(!node_handle<int>{});
+
+        static_assert(!node_handle<double>{});
+
+        static_assert(!node_handle<std::string>{});
+
+        SUCCEED();
+    }
 
     // ── Method Tests ────────────────────────────────────────────────────────
 
