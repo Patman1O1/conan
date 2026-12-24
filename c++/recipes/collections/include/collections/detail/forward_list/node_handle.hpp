@@ -2,6 +2,7 @@
 #define COLLECTIONS_DETAIL_FORWARD_LIST_NODE_HANDLE_HPP
 
 // ISO C++ Includes
+#include <functional>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -10,11 +11,12 @@
 // Local Includes
 #include "collections/detail/forward_list/node.hpp"
 
-namespace collections::detail::forward_list {
-    // ── `class forward_list` Forward Declaration ────────────────────────────
+namespace collections {
     template<typename, typename>
     class forward_list;
+} // namespace collections
 
+namespace collections::detail::forward_list {
     // ── `struct node_handle` Definition ─────────────────────────────────────
     template<typename T, typename Allocator = std::allocator<T>>
     class node_handle {
@@ -33,14 +35,14 @@ namespace collections::detail::forward_list {
         using container_node_type = struct node<value_type>;
 
         using node_allocator_type =
-            typename ator_traits::template rebind_alloc<container_node_type>;
+            ator_traits::template rebind_alloc<container_node_type>;
 
         using node_ator_traits = std::allocator_traits<node_allocator_type>;
 
-        using container_node_pointer = typename node_ator_traits::pointer;
+        using container_node_pointer = node_ator_traits::pointer;
 
         // ── Friends ─────────────────────────────────────────────────────────
-        friend class forward_list<value_type, allocator_type>;
+        friend class collections::forward_list<value_type, allocator_type>;
 
         // ── Fields ──────────────────────────────────────────────────────────
         container_node_pointer node_;
@@ -48,49 +50,51 @@ namespace collections::detail::forward_list {
         [[no_unique_address]]
         std::optional<allocator_type> alloc_;
 
+        // ── Constructors (Private) ──────────────────────────────────────────
+        explicit constexpr node_handle(
+            container_node_pointer const node,
+            const allocator_type& alloc
+        ) noexcept : node_(node), alloc_(alloc) {}
+
         // ── Methods (Private) ───────────────────────────────────────────────
-        constexpr void reset() noexcept {
+        constexpr void destroy_node() noexcept {
             if (this->empty()) {
                 return;
             }
 
-            allocator_type alloc = this->alloc_.value();
+            node_allocator_type alloc(this->alloc_.value());
             node_ator_traits::destroy(alloc, std::to_address(this->node_));
             node_ator_traits::deallocate(alloc, this->node_, 1);
-
-            this->node_ = nullptr;
-            this->alloc_.reset();
         }
-
     public:
         // ── Constructors ────────────────────────────────────────────────────
         constexpr node_handle() noexcept : node_(nullptr),
                                            alloc_(std::nullopt) {}
 
-        constexpr node_handle(const class node_handle&) noexcept = delete;
+        constexpr node_handle(const node_handle&) noexcept = delete;
 
         constexpr node_handle(
-            class node_handle&& other
+             node_handle&& other
         ) noexcept
         : node_(std::exchange(other.node_, nullptr)),
           alloc_(std::exchange(other.alloc_, std::nullopt)) {}
 
         // ── Destructor ──────────────────────────────────────────────────────
-        constexpr ~node_handle() noexcept { this->reset(); }
+        constexpr ~node_handle() noexcept { this->destroy_node(); }
 
         // ── Operators ───────────────────────────────────────────────────────
         constexpr auto operator=(
-            const class node_handle&
-        ) noexcept -> class node_handle& = delete;
+            const node_handle&
+        ) noexcept -> node_handle& = delete;
 
         constexpr auto operator=(
-            class node_handle&& other
-        ) noexcept -> class node_handle& {
+            node_handle&& other
+        ) noexcept -> node_handle& {
             if (this == &other) [[unlikely]] {
                 return *this;
             }
 
-            this->reset();
+            this->destroy_node();
             this->node_ = std::exchange(other.node_, nullptr);
             if (other.alloc_.has_value()) {
                 this->alloc_.emplace(std::move(other.alloc_.value()));
@@ -102,7 +106,7 @@ namespace collections::detail::forward_list {
 
         [[nodiscard]]
         constexpr auto operator==(
-            const class node_handle& other
+            const node_handle& other
         ) const noexcept(
             noexcept(
                 this->node_ == other.node_ && this->alloc_ == other.alloc_
@@ -151,10 +155,12 @@ namespace collections::detail::forward_list {
             return this->node_->value;
         }
 
-        constexpr void swap(class node_handle& other) noexcept {
+        constexpr void swap(node_handle& other) noexcept {
+            using std::swap;
+
             if (this->alloc_.has_value() && other.alloc_.has_value()) {
                 if constexpr (ator_traits::propagate_on_container_swap::value) {
-                    std::swap(this->alloc_.value(), other.alloc_.value());
+                    swap(this->alloc_.value(), other.alloc_.value());
                 }
             } else if (this->alloc_.has_value()) {
                 other.alloc_.emplace(std::move(this->alloc_.value()));
@@ -164,12 +170,12 @@ namespace collections::detail::forward_list {
                 other.alloc_.reset();
             }
 
-            std::swap(this->node_, other.node_);
+            swap(this->node_, other.node_);
         }
 
         friend constexpr void swap(
-            class node_handle& lhs,
-            class node_handle& rhs
+            node_handle& lhs,
+            node_handle& rhs
         ) noexcept { lhs.swap(rhs); }
     };
 } // namespace collections::detail::forward_list
