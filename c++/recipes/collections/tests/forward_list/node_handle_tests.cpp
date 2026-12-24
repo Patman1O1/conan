@@ -381,5 +381,28 @@ namespace collections::detail::forward_list::node_handle_testing {
     }
 
     // ── Method Tests ────────────────────────────────────────────────────────
+    TEST_F(method_tests, empty_true_cases) {
+        static_assert(node_handle<int>{}.empty());
+
+        static_assert(node_handle<double>{}.empty());
+
+        static_assert(node_handle<std::string>{}.empty());
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, empty_false_cases) {
+        static_assert(!forward_list<int>::construct_handle(101).empty());
+
+        static_assert(!forward_list<double>::construct_handle(3.14).empty());
+
+        static_assert(
+            !forward_list<std::string>::construct_handle(
+                std::string("hello")
+            ).empty()
+        );
+
+        SUCCEED();
+    }
 
 } // namespace collections::detail::forward_list::node_handle_testing
