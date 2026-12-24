@@ -2,7 +2,7 @@
 # Target: array_benchmarks
 # Alias: collections::array_benchmarks
 # Type: Executable
-# Dependencies: collections::gtest_targets,
+# Dependencies: benchmark::benchmark_main,
 #               collections::headers
 # ─────────────────────────────────────────────────────────────────────────────
 # Target definition
