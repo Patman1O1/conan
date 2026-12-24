@@ -478,4 +478,35 @@ namespace collections::detail::forward_list::node_handle_testing {
             std::bad_optional_access
         );
     }
+
+    TEST_F(method_tests, try_value_non_nullopt_values) {
+        static_assert(
+            forward_list<int>::construct_handle(101).try_value() \
+            != std::nullopt
+        );
+
+        static_assert(
+            forward_list<double>::construct_handle(3.14).try_value() \
+            != std::nullopt
+        );
+
+        static_assert(
+            forward_list<std::string>::construct_handle(
+                std::string("hello")
+            ).try_value() \
+            != std::nullopt
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, try_value_nullopt_values) {
+        static_assert(node_handle<int>{}.try_value() == std::nullopt);
+
+        static_assert(node_handle<double>{}.try_value() == std::nullopt);
+
+        static_assert(node_handle<std::string>{}.try_value() == std::nullopt);
+
+        SUCCEED();
+    }
 } // namespace collections::detail::forward_list::node_handle_testing
