@@ -405,4 +405,77 @@ namespace collections::detail::forward_list::node_handle_testing {
         SUCCEED();
     }
 
+    TEST_F(method_tests, try_get_allocator_non_nullopt_values) {
+        static_assert(
+            forward_list<int>::construct_handle(101).try_get_allocator() \
+            != std::nullopt
+        );
+
+        static_assert(
+            forward_list<double>::construct_handle(3.14).try_get_allocator() \
+            != std::nullopt
+        );
+
+        static_assert(
+            forward_list<std::string>::construct_handle(
+                std::string("hello")
+            ).try_get_allocator() \
+            != std::nullopt
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, try_get_allocator_nullopt_values) {
+        static_assert(node_handle<int>{}.try_get_allocator() == std::nullopt);
+
+        static_assert(
+            node_handle<double>{}.try_get_allocator() == std::nullopt
+        );
+
+        static_assert(
+            node_handle<std::string>{}.try_get_allocator() == std::nullopt
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, get_allocator_non_empty_nodes) {
+        EXPECT_NO_THROW(
+            static_cast<void>(
+                forward_list<int>::construct_handle(101).get_allocator()
+            )
+        );
+
+        EXPECT_NO_THROW(
+            static_cast<void>(
+                forward_list<double>::construct_handle(3.14).get_allocator()
+            )
+        );
+
+        EXPECT_NO_THROW(
+            static_cast<void>(
+                forward_list<std::string>::construct_handle(
+                    std::string("hello")
+                ).get_allocator()
+            )
+        );
+    }
+
+    TEST_F(method_tests, get_allocator_empty_nodes) {
+        EXPECT_THROW(
+            static_cast<void>(node_handle<int>{}.get_allocator()),
+            std::bad_optional_access
+        );
+
+        EXPECT_THROW(
+            static_cast<void>(node_handle<double>{}.get_allocator()),
+            std::bad_optional_access
+        );
+
+        EXPECT_THROW(
+            static_cast<void>(node_handle<std::string>{}.get_allocator()),
+            std::bad_optional_access
+        );
+    }
 } // namespace collections::detail::forward_list::node_handle_testing
