@@ -53,9 +53,20 @@ namespace collections::detail::forward_list::iterator_testing {
 
         // ── Functions ───────────────────────────────────────────────────────
         template<typename T>
-        void expect_equality(const T& value) {
+        void expect_equal(const T& value) {
             node<T> first{std::in_place, value};
             node<T> second{std::in_place, value};
+            const auto it = forward_list<T>::construct_iterator(&first);
+
+            EXPECT_TRUE(it == forward_list<T>::construct_iterator(&first));
+            EXPECT_FALSE(it == forward_list<T>::construct_iterator(&second));
+            EXPECT_FALSE(it == iterator<T>{});
+        }
+
+        template<typename T>
+        void expect_not_equal(const T& lhs, const T& rhs) {
+            node<T> first{std::in_place, lhs};
+            node<T> second{std::in_place, rhs};
             const auto it = forward_list<T>::construct_iterator(&first);
 
             EXPECT_TRUE(it == forward_list<T>::construct_iterator(&first));
@@ -295,7 +306,7 @@ TEST_F(constructor_tests, copy_constructor_is_trivial) {
         SUCCEED();
     }
 
-    TEST_F(constructor_tests, copy_operator_is_trivial) {
+    TEST_F(operator_tests, copy_operator_is_trivial) {
         static_assert(
             std::is_trivially_copy_assignable_v<iterator<int>>
         );
@@ -311,7 +322,7 @@ TEST_F(constructor_tests, copy_constructor_is_trivial) {
         SUCCEED();
     }
 
-    TEST_F(constructor_tests, copy_assignable_is_nothrow) {
+    TEST_F(operator_tests, copy_assignable_is_nothrow) {
         static_assert(
             std::is_nothrow_copy_assignable_v<iterator<int>>
         );
@@ -327,7 +338,7 @@ TEST_F(constructor_tests, copy_constructor_is_trivial) {
         SUCCEED();
     }
 
-    TEST_F(constructor_tests, move_operator_is_move_assignable) {
+    TEST_F(operator_tests, move_operator_is_move_assignable) {
         static_assert(std::is_move_assignable_v<iterator<int>>);
 
         static_assert(std::is_move_assignable_v<iterator<double>>);
@@ -337,7 +348,7 @@ TEST_F(constructor_tests, copy_constructor_is_trivial) {
         SUCCEED();
     }
 
-    TEST_F(constructor_tests, move_operator_is_trivial) {
+    TEST_F(operator_tests, move_operator_is_trivial) {
         static_assert(
             std::is_trivially_move_assignable_v<iterator<int>>
         );
@@ -353,7 +364,7 @@ TEST_F(constructor_tests, copy_constructor_is_trivial) {
         SUCCEED();
     }
 
-    TEST_F(constructor_tests, move_operator_is_nothrow) {
+    TEST_F(operator_tests, move_operator_is_nothrow) {
         static_assert(
             std::is_nothrow_move_assignable_v<iterator<int>>
         );
@@ -368,6 +379,26 @@ TEST_F(constructor_tests, copy_constructor_is_trivial) {
 
         SUCCEED();
     }
+
+    TEST_F(operator_tests, equals_operator_true_cases) {
+        expect_equal<int>(101);
+
+        expect_equal<double>(3.14);
+
+        expect_equal<std::string>(std::string("hello"));
+    }
+
+    TEST_F(operator_tests, equals_operator_false_cases) {
+        expect_not_equal<int>(101, 102);
+
+        expect_not_equal<double>(3.14, 2.71);
+
+        expect_not_equal<std::string>(
+            std::string("hello"),
+            std::string("world")
+        );
+    }
+
     // ── Method Tests ────────────────────────────────────────────────────────
 
 } // namespace collections::detail::forward_list::iterator_testing
