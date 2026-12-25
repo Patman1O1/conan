@@ -1,0 +1,373 @@
+// ISO C Includes
+
+// ISO C++ Includes
+#include <memory>
+
+// Google Test Includes
+#include <gmock/gmock.h>
+#include <gtest/gtest.h>
+
+// Local Includes
+#include "collections/detail/forward_list/iterator.hpp"
+
+namespace collections {
+    // ── Using declarations ──────────────────────────────────────────────────
+    using detail::forward_list::node_base;
+
+    // ── `class forward_list` Definition ─────────────────────────────────────
+    template<typename T, typename Allocator = std::allocator<T>>
+    class forward_list {
+    public:
+        // ── Type Aliases ────────────────────────────────────────────────────
+        using value_type = T;
+
+        using allocator_type = Allocator;
+
+        using iterator = detail::forward_list::iterator<
+            value_type,
+            allocator_type
+        >;
+
+        // ── Methods ─────────────────────────────────────────────────────────
+        static constexpr auto construct_iterator(
+            node_base* const node
+        ) noexcept -> iterator { return iterator{node}; }
+    };
+} // namespace collections
+
+namespace collections::detail::forward_list::iterator_testing {
+    // ── Using Declarations ──────────────────────────────────────────────────
+    using collections::forward_list;
+
+    using detail::forward_list::iterator;
+
+    namespace {
+        // ── Test Fixtures ───────────────────────────────────────────────────
+        class constructor_tests : public ::testing::Test {};
+
+        class destructor_tests : public ::testing::Test {};
+
+        class operator_tests : public ::testing::Test {};
+
+        class method_tests : public ::testing::Test {};
+
+        // ── Functions ───────────────────────────────────────────────────────
+        template<typename T>
+        void expect_equality(const T& value) {
+            node<T> first{std::in_place, value};
+            node<T> second{std::in_place, value};
+            const auto it = forward_list<T>::construct_iterator(&first);
+
+            EXPECT_TRUE(it == forward_list<T>::construct_iterator(&first));
+            EXPECT_FALSE(it == forward_list<T>::construct_iterator(&second));
+            EXPECT_FALSE(it == iterator<T>{});
+        }
+
+        template<typename T>
+        void expect_increments(const T& first_value, const T& second_value) {
+            node<T> first{std::in_place, first_value};
+            node<T> second{std::in_place, second_value};
+            first.next = &second;
+
+            auto pre = forward_list<T>::construct_iterator(&first);
+            EXPECT_EQ(std::addressof(++pre), std::addressof(pre));
+            EXPECT_EQ(*pre, second_value);
+
+            auto post = forward_list<T>::construct_iterator(&first);
+            EXPECT_EQ(*post++, first_value);
+            EXPECT_EQ(*post, second_value);
+
+            EXPECT_EQ(++pre, iterator<T>{});
+            EXPECT_EQ(++pre, iterator<T>{});
+        }
+
+        template<typename T>
+        void expect_accesses_value(const T& value) {
+            node<T> element{std::in_place, value};
+            const auto it = forward_list<T>::construct_iterator(&element);
+            const auto address = std::addressof(element.value);
+
+            EXPECT_EQ(std::addressof(*it), address);
+            EXPECT_EQ(it.operator->(), address);
+            EXPECT_TRUE(it.has_value());
+            EXPECT_EQ(std::addressof(it.value()), address);
+
+            const auto result = it.try_value();
+            ASSERT_TRUE(result.has_value());
+            EXPECT_EQ(std::addressof(result->get()), address);
+        }
+
+        template<typename T>
+        void expect_next_advances(const T& value) {
+            node<T> element{std::in_place, value};
+            const auto address = std::addressof(element.value);
+
+            auto it = forward_list<T>::construct_iterator(&element);
+            EXPECT_EQ(std::addressof(it.next()), address);
+            EXPECT_EQ(it, iterator<T>{});
+
+            it = forward_list<T>::construct_iterator(&element);
+            const auto result = it.try_next();
+            ASSERT_TRUE(result.has_value());
+            EXPECT_EQ(std::addressof(result->get()), address);
+            EXPECT_EQ(it, iterator<T>{});
+        }
+
+        template<typename T>
+        void expect_end_behavior() {
+            iterator<T> end;
+
+            EXPECT_FALSE(end.has_value());
+            EXPECT_THROW(static_cast<void>(end.value()), std::runtime_error);
+            EXPECT_THROW(static_cast<void>(end.next()), std::runtime_error);
+            EXPECT_FALSE(end.try_value().has_value());
+            EXPECT_FALSE(end.try_next().has_value());
+            EXPECT_EQ(end, iterator<T>{});
+        }
+    } // namespace
+
+    // ── Constructor Tests ───────────────────────────────────────────────────
+    TEST_F(constructor_tests, default_constructor_is_constructible) {
+        static_assert(std::is_default_constructible_v<iterator<int>>);
+
+        static_assert(std::is_default_constructible_v<iterator<double>>);
+
+        static_assert(std::is_default_constructible_v<iterator<std::string>>);
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, default_constructor_is_not_trivial) {
+        static_assert(
+            !std::is_trivially_default_constructible_v<iterator<int>>
+        );
+
+        static_assert(
+            !std::is_trivially_default_constructible_v<iterator<double>>
+        );
+
+        static_assert(
+            !std::is_trivially_default_constructible_v<iterator<std::string>>
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, default_constructor_is_nothrow) {
+        static_assert(
+            std::is_nothrow_default_constructible_v<iterator<int>>
+        );
+
+        static_assert(
+            std::is_nothrow_default_constructible_v<iterator<double>>
+        );
+
+        static_assert(
+            std::is_nothrow_default_constructible_v<iterator<std::string>>
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, copy_constructor_is_constructible) {
+        static_assert(std::is_copy_constructible_v<iterator<int>>);
+
+        static_assert(std::is_copy_constructible_v<iterator<double>>);
+
+        static_assert(std::is_copy_constructible_v<iterator<std::string>>);
+
+        SUCCEED();
+    }
+
+TEST_F(constructor_tests, copy_constructor_is_trivial) {
+        static_assert(
+            std::is_trivially_copy_constructible_v<iterator<int>>
+        );
+
+        static_assert(
+            std::is_trivially_copy_constructible_v<iterator<double>>
+        );
+
+        static_assert(
+            std::is_trivially_copy_constructible_v<iterator<std::string>>
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, copy_constructor_is_nothrow) {
+        static_assert(
+            std::is_nothrow_copy_constructible_v<iterator<int>>
+        );
+
+        static_assert(
+            std::is_nothrow_copy_constructible_v<iterator<double>>
+        );
+
+        static_assert(
+            std::is_nothrow_copy_constructible_v<iterator<std::string>>
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, move_constructor_is_constructible) {
+        static_assert(std::is_move_constructible_v<iterator<int>>);
+
+        static_assert(std::is_move_constructible_v<iterator<double>>);
+
+        static_assert(std::is_move_constructible_v<iterator<std::string>>);
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, move_constructor_is_trivial) {
+        static_assert(
+            std::is_trivially_move_constructible_v<iterator<int>>
+        );
+
+        static_assert(
+            std::is_trivially_move_constructible_v<iterator<double>>
+        );
+
+        static_assert(
+            std::is_trivially_move_constructible_v<iterator<std::string>>
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, move_constructor_is_nothrow) {
+        static_assert(
+            std::is_nothrow_move_constructible_v<iterator<int>>
+        );
+
+        static_assert(
+            std::is_nothrow_move_constructible_v<iterator<double>>
+        );
+
+        static_assert(
+            std::is_nothrow_move_constructible_v<iterator<std::string>>
+        );
+
+        SUCCEED();
+    }
+
+    // ── Destructor Tests ────────────────────────────────────────────────────
+    TEST_F(destructor_tests, is_destructible) {
+        static_assert(std::is_destructible_v<iterator<int>>);
+
+        static_assert(std::is_destructible_v<iterator<double>>);
+
+        static_assert(std::is_destructible_v<iterator<std::string>>);
+
+        SUCCEED();
+    }
+
+    TEST_F(destructor_tests, is_trivial) {
+        static_assert(std::is_trivially_destructible_v<iterator<int>>);
+
+        static_assert(std::is_trivially_destructible_v<iterator<double>>);
+
+        static_assert(std::is_trivially_destructible_v<iterator<std::string>>);
+
+        SUCCEED();
+    }
+
+    TEST(destructor_tessts, is_nothrow) {
+        static_assert(std::is_nothrow_destructible_v<iterator<int>>);
+
+        static_assert(std::is_nothrow_destructible_v<iterator<double>>);
+
+        static_assert(std::is_nothrow_destructible_v<iterator<std::string>>);
+
+        SUCCEED();
+    }
+
+    // ── Operator Tests ──────────────────────────────────────────────────────
+    TEST_F(operator_tests, copy_operator_is_copy_assignable) {
+        static_assert(std::is_copy_assignable_v<iterator<int>>);
+
+        static_assert(std::is_copy_assignable_v<iterator<double>>);
+
+        static_assert(std::is_copy_assignable_v<iterator<std::string>>);
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, copy_operator_is_trivial) {
+        static_assert(
+            std::is_trivially_copy_assignable_v<iterator<int>>
+        );
+
+        static_assert(
+            std::is_trivially_copy_assignable_v<iterator<double>>
+        );
+
+        static_assert(
+            std::is_trivially_copy_assignable_v<iterator<std::string>>
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, copy_assignable_is_nothrow) {
+        static_assert(
+            std::is_nothrow_copy_assignable_v<iterator<int>>
+        );
+
+        static_assert(
+            std::is_nothrow_copy_assignable_v<iterator<double>>
+        );
+
+        static_assert(
+            std::is_nothrow_copy_assignable_v<iterator<std::string>>
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, move_operator_is_move_assignable) {
+        static_assert(std::is_move_assignable_v<iterator<int>>);
+
+        static_assert(std::is_move_assignable_v<iterator<double>>);
+
+        static_assert(std::is_move_assignable_v<iterator<std::string>>);
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, move_operator_is_trivial) {
+        static_assert(
+            std::is_trivially_move_assignable_v<iterator<int>>
+        );
+
+        static_assert(
+            std::is_trivially_move_assignable_v<iterator<double>>
+        );
+
+        static_assert(
+            std::is_trivially_move_assignable_v<iterator<std::string>>
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, move_operator_is_nothrow) {
+        static_assert(
+            std::is_nothrow_move_assignable_v<iterator<int>>
+        );
+
+        static_assert(
+            std::is_nothrow_move_assignable_v<iterator<double>>
+        );
+
+        static_assert(
+            std::is_nothrow_move_assignable_v<iterator<std::string>>
+        );
+
+        SUCCEED();
+    }
+    // ── Method Tests ────────────────────────────────────────────────────────
+
+} // namespace collections::detail::forward_list::iterator_testing
