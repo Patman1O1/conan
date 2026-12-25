@@ -75,65 +75,56 @@ namespace collections::detail::forward_list::iterator_testing {
         }
 
         template<typename T>
-        void expect_increments(const T& first_value, const T& second_value) {
+        void expect_pre_increments(
+            const T& first_value,
+            const T& second_value
+        ) {
             node<T> first{std::in_place, first_value};
             node<T> second{std::in_place, second_value};
             first.next = &second;
 
-            auto pre = forward_list<T>::construct_iterator(&first);
-            EXPECT_EQ(std::addressof(++pre), std::addressof(pre));
-            EXPECT_EQ(*pre, second_value);
+            auto it = forward_list<T>::construct_iterator(&first);
+            auto& result = ++it;
 
-            auto post = forward_list<T>::construct_iterator(&first);
-            EXPECT_EQ(*post++, first_value);
-            EXPECT_EQ(*post, second_value);
+            EXPECT_EQ(std::addressof(result), std::addressof(it));
+            EXPECT_EQ(*it, second_value);
 
-            EXPECT_EQ(++pre, iterator<T>{});
-            EXPECT_EQ(++pre, iterator<T>{});
+            // Advance past the last node, then increment end()
+            EXPECT_EQ(++it, iterator<T>{});
+            EXPECT_EQ(++it, iterator<T>{});
         }
 
         template<typename T>
-        void expect_accesses_value(const T& value) {
+        void expect_post_increments(const T& first_value, const T& second_value) {
+            node<T> first{std::in_place, first_value};
+            node<T> second{std::in_place, second_value};
+            first.next = &second;
+
+            auto it = forward_list<T>::construct_iterator(&first);
+            const auto previous = it++;
+
+            EXPECT_EQ(*previous, first_value);
+            EXPECT_EQ(*it, second_value);
+
+            it++;
+            EXPECT_EQ(it, iterator<T>{});
+        }
+
+        template<typename T>
+        void expect_dereferences(const T& value) {
             node<T> element{std::in_place, value};
             const auto it = forward_list<T>::construct_iterator(&element);
-            const auto address = std::addressof(element.value);
 
-            EXPECT_EQ(std::addressof(*it), address);
-            EXPECT_EQ(it.operator->(), address);
-            EXPECT_TRUE(it.has_value());
-            EXPECT_EQ(std::addressof(it.value()), address);
-
-            const auto result = it.try_value();
-            ASSERT_TRUE(result.has_value());
-            EXPECT_EQ(std::addressof(result->get()), address);
+            EXPECT_EQ(std::addressof(*it), std::addressof(element.value));
+            EXPECT_EQ(*it, value);
         }
 
         template<typename T>
-        void expect_next_advances(const T& value) {
+        void expect_arrow_points_to_value(const T& value) {
             node<T> element{std::in_place, value};
-            const auto address = std::addressof(element.value);
+            const auto it = forward_list<T>::construct_iterator(&element);
 
-            auto it = forward_list<T>::construct_iterator(&element);
-            EXPECT_EQ(std::addressof(it.next()), address);
-            EXPECT_EQ(it, iterator<T>{});
-
-            it = forward_list<T>::construct_iterator(&element);
-            const auto result = it.try_next();
-            ASSERT_TRUE(result.has_value());
-            EXPECT_EQ(std::addressof(result->get()), address);
-            EXPECT_EQ(it, iterator<T>{});
-        }
-
-        template<typename T>
-        void expect_end_behavior() {
-            iterator<T> end;
-
-            EXPECT_FALSE(end.has_value());
-            EXPECT_THROW(static_cast<void>(end.value()), std::runtime_error);
-            EXPECT_THROW(static_cast<void>(end.next()), std::runtime_error);
-            EXPECT_FALSE(end.try_value().has_value());
-            EXPECT_FALSE(end.try_next().has_value());
-            EXPECT_EQ(end, iterator<T>{});
+            EXPECT_EQ(it.operator->(), std::addressof(element.value));
         }
     } // namespace
 
@@ -397,6 +388,38 @@ TEST_F(constructor_tests, copy_constructor_is_trivial) {
             std::string("hello"),
             std::string("world")
         );
+    }
+
+    TEST_F(operator_tests, pre_increment_operator) {
+        expect_pre_increments<int>(101, 102);
+        expect_pre_increments<double>(3.14, 2.71);
+        expect_pre_increments<std::string>("hello", "world");
+    }
+
+    TEST_F(operator_tests, post_increment_operator) {
+        expect_post_increments<int>(101, 102);
+        expect_post_increments<double>(3.14, 2.71);
+        expect_post_increments<std::string>("hello", "world");
+    }
+
+    TEST_F(operator_tests, deference_operator) {
+        expect_dereferences<int>(101);
+        expect_dereferences<double>(3.14);
+        expect_dereferences<std::string>("hello");
+    }
+
+    TEST_F(operator_tests, arrow_operator_points_to_value) {
+        expect_arrow_points_to_value<int>(101);
+        expect_arrow_points_to_value<double>(3.14);
+        expect_arrow_points_to_value<std::string>("hello");
+    }
+
+    TEST_F(operator_tests, arrow_operator_accesses_members) {
+        node<std::string> element{std::in_place, std::string("hello")};
+        const auto it =
+            forward_list<std::string>::construct_iterator(&element);
+
+        EXPECT_EQ(it->size(), 5U);
     }
 
     // ── Method Tests ────────────────────────────────────────────────────────
