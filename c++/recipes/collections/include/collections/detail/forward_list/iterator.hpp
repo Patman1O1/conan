@@ -5,8 +5,11 @@
 #include <cstddef>
 
 // ISO C++ Includes
+#include <functional>
 #include <iterator>
+#include <optional>
 #include <memory>
+#include <stdexcept>
 #include <utility>
 
 // Local Includes
@@ -31,8 +34,6 @@ namespace collections::detail::forward_list {
         // ── Type Aliases (Public) ───────────────────────────────────────────
         using value_type = T;
 
-        using size_type = std::size_t;
-
         using difference_type = std::ptrdiff_t;
 
         using allocator_type = Allocator;
@@ -41,11 +42,7 @@ namespace collections::detail::forward_list {
 
         using reference = value_type&;
 
-        using const_reference = const value_type&;
-
         using pointer = ator_traits::pointer;
-
-        using const_pointer = ator_traits::const_pointer;
 
         using iterator_category = std::forward_iterator_tag;
 
@@ -71,9 +68,7 @@ namespace collections::detail::forward_list {
 
         constexpr iterator(const iterator&) noexcept = default;
 
-        constexpr iterator(
-            iterator&& other
-        ) noexcept : node_(std::exchange(other.node_, nullptr)) {}
+        constexpr iterator(iterator&&) noexcept = default;
 
         // ── Destructor ──────────────────────────────────────────────────────
         constexpr ~iterator() noexcept = default;
@@ -83,14 +78,7 @@ namespace collections::detail::forward_list {
             const iterator&
         ) noexcept -> iterator& = default;
 
-        constexpr auto operator=(iterator&& other) noexcept -> iterator& {
-            if (this == &other) [[unlikely]] {
-                return *this;
-            }
-
-            this->node_ = std::exchange(other.node_, nullptr);
-            return *this;
-        }
+        constexpr auto operator=(iterator&&) noexcept -> iterator& = default;
 
         [[nodiscard]]
         constexpr auto operator==(
@@ -125,41 +113,41 @@ namespace collections::detail::forward_list {
 
         // ── Methods ─────────────────────────────────────────────────────────
         [[nodiscard]]
-        constexpr auto has_next() const noexcept -> bool {
+        constexpr auto has_value() const noexcept -> bool {
             return this->node_ != nullptr;
         }
 
         [[nodiscard]]
         constexpr auto value() const -> reference {
-            if (!this->has_next()) {
+            if (!this->has_value()) {
                 throw std::runtime_error("cannot deference nullptr");
             }
-            return *this;
+            return **this;
         }
 
         [[nodiscard]]
-        constexpr auto try_value() const noexcept -> std::optional<reference> {
-            try {
-                return this->value();
-            } catch (const std::runtime_error&) {
+        constexpr auto try_value(
+        ) const noexcept -> std::optional<std::reference_wrapper<value_type>> {
+            if (!this->has_value()) {
                 return std::nullopt;
             }
+
+            return **this;
         }
 
         [[nodiscard]]
-        constexpr auto next() const -> reference {
+        constexpr auto next() -> reference {
             reference value = this->value();
             ++*this;
             return value;
         }
 
         [[nodiscard]]
-        constexpr auto try_next() const noexcept -> std::optional<reference> {
-            try {
-                return this->next();
-            } catch (const std::runtime_error&) {
-                return std::nullopt;
-            }
+        constexpr auto try_next(
+        ) noexcept -> std::optional<std::reference_wrapper<value_type>> {
+            auto value = this->try_value();
+            ++*this;
+            return value;
         }
     };
 } // namespace collections::detail::forward_list
