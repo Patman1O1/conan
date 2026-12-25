@@ -126,6 +126,80 @@ namespace collections::detail::forward_list::iterator_testing {
 
             EXPECT_EQ(it.operator->(), std::addressof(element.value));
         }
+
+        template<typename T>
+        void expect_has_value(const T& value) {
+            node<T> element{std::in_place, value};
+            const auto it = forward_list<T>::construct_iterator(&element);
+
+            EXPECT_TRUE(it.has_value());
+            EXPECT_FALSE(iterator<T>{}.has_value());
+        }
+
+        template<typename T>
+        void expect_value(const T& value) {
+            node<T> element{std::in_place, value};
+            const auto it = forward_list<T>::construct_iterator(&element);
+
+            EXPECT_EQ(
+                std::addressof(it.value()), std::addressof(element.value)
+            );
+            EXPECT_EQ(it.value(), value);
+        }
+
+        template<typename T>
+        void expect_try_value(const T& value) {
+            node<T> element{std::in_place, value};
+            const auto it = forward_list<T>::construct_iterator(&element);
+            const auto result = it.try_value();
+
+            ASSERT_TRUE(result.has_value());
+            EXPECT_EQ(
+                std::addressof(result->get()),
+                std::addressof(element.value)
+            );
+            EXPECT_EQ(result->get(), value);
+        }
+
+        template<typename T>
+        void expect_next(const T& first_value, const T& second_value) {
+            node<T> first{std::in_place, first_value};
+            node<T> second{std::in_place, second_value};
+            first.next = &second;
+
+            auto it = forward_list<T>::construct_iterator(&first);
+
+            EXPECT_EQ(std::addressof(it.next()), std::addressof(first.value));
+            EXPECT_EQ(std::addressof(it.next()), std::addressof(second.value));
+            EXPECT_EQ(it, iterator<T>{});
+        }
+
+        template<typename T>
+        void expect_try_next(const T& first_value, const T& second_value) {
+            node<T> first{std::in_place, first_value};
+            node<T> second{std::in_place, second_value};
+            first.next = &second;
+
+            auto it = forward_list<T>::construct_iterator(&first);
+
+            const auto first_result = it.try_next();
+            ASSERT_TRUE(first_result.has_value());
+            EXPECT_EQ(
+                std::addressof(first_result->get()),
+                std::addressof(first.value)
+            );
+
+            const auto second_result = it.try_next();
+            ASSERT_TRUE(second_result.has_value());
+            EXPECT_EQ(
+                std::addressof(second_result->get()),
+                std::addressof(second.value)
+            );
+
+            EXPECT_EQ(it, iterator<T>{});
+            EXPECT_FALSE(it.try_next().has_value());
+            EXPECT_EQ(it, iterator<T>{});
+        }
     } // namespace
 
     // ── Constructor Tests ───────────────────────────────────────────────────
@@ -423,5 +497,64 @@ TEST_F(constructor_tests, copy_constructor_is_trivial) {
     }
 
     // ── Method Tests ────────────────────────────────────────────────────────
+    TEST_F(method_tests, has_value) {
+        expect_has_value<int>(101);
+        expect_has_value<double>(3.14);
+        expect_has_value<std::string>("hello");
+    }
 
+    TEST_F(method_tests, value_non_end_iterators) {
+        expect_value<int>(101);
+        expect_value<double>(3.14);
+        expect_value<std::string>("hello");
+    }
+
+    TEST_F(method_tests, value_end_iterators) {
+        EXPECT_THROW(
+            static_cast<void>(iterator<int>{}.value()),
+            std::runtime_error
+        );
+        EXPECT_THROW(
+            static_cast<void>(iterator<double>{}.value()),
+            std::runtime_error
+        );
+        EXPECT_THROW(
+            static_cast<void>(iterator<std::string>{}.value()),
+            std::runtime_error
+        );
+    }
+
+    TEST_F(method_tests, try_value_non_end_iterators) {
+        expect_try_value<int>(101);
+        expect_try_value<double>(3.14);
+        expect_try_value<std::string>("hello");
+    }
+
+    TEST_F(method_tests, try_value_end_iterators) {
+        EXPECT_FALSE(iterator<int>{}.try_value().has_value());
+        EXPECT_FALSE(iterator<double>{}.try_value().has_value());
+        EXPECT_FALSE(iterator<std::string>{}.try_value().has_value());
+    }
+
+    TEST_F(method_tests, next_non_end_iterators) {
+        expect_next<int>(101, 102);
+        expect_next<double>(3.14, 2.71);
+        expect_next<std::string>("hello", "world");
+    }
+
+    TEST_F(method_tests, next_end_iterators) {
+        iterator<int> int_end;
+        iterator<double> double_end;
+        iterator<std::string> string_end;
+
+        EXPECT_THROW(static_cast<void>(int_end.next()), std::runtime_error);
+        EXPECT_THROW(static_cast<void>(double_end.next()), std::runtime_error);
+        EXPECT_THROW(static_cast<void>(string_end.next()), std::runtime_error);
+    }
+
+    TEST_F(method_tests, try_next) {
+        expect_try_next<int>(101, 102);
+        expect_try_next<double>(3.14, 2.71);
+        expect_try_next<std::string>("hello", "world");
+    }
 } // namespace collections::detail::forward_list::iterator_testing
