@@ -1,24 +1,24 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# Target: circular_array_benchmarks
-# Alias: containers::circular_array_benchmarks
+# Target: forward_list_benchmarks
+# Alias: containers::forward_list_benchmarks
 # Type: Executable
 # Dependencies: benchmark::benchmark_main,
 #               containers::headers
 # ─────────────────────────────────────────────────────────────────────────────
 # Target definition
-add_executable(circular_array_benchmarks)
+add_executable(forward_list_benchmarks)
 
 # Target alias
-add_executable(containers::circular_array_benchmarks ALIAS circular_array_benchmarks)
+add_executable(containers::forward_list_benchmarks ALIAS forward_list_benchmarks)
 
 # Target sources
-target_sources(circular_array_benchmarks
+target_sources(forward_list_benchmarks
     PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/circular_array_benchmarks.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/forward_list_benchmarks.cpp
 )
 
 # Target dependencies
-target_link_libraries(circular_array_benchmarks
+target_link_libraries(forward_list_benchmarks
     PRIVATE
         benchmark::benchmark_main
         containers::headers
