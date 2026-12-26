@@ -7,11 +7,11 @@
 #include <benchmark/benchmark.h>
 
 // Local Includes
-#include <collections/array.hpp>
+#include <containers/circular_array.hpp>
 
-namespace collections::array_benchmarks {
+namespace containers::circular_array_benchmarks {
 
-} // namespace collections::array_benchmarks
+} // namespace containers::circular_array_benchmarks
 
 
 // ── Main ────────────────────────────────────────────────────────────────────
