@@ -1058,4 +1058,4 @@ namespace containers::array_testing {
         EXPECT_EQ(*arr[1], 2);
         EXPECT_EQ(raw[0], nullptr);
     }
-} // namespace collections::array_testing
+} // namespace containers::array_testing
