@@ -5,7 +5,6 @@
 // Local Includes
 #include <containers/vector.hpp>
 
-
 namespace containers::vector_testing {
 
 } // namespace containers::vector_testing
