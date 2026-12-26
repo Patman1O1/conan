@@ -1,24 +1,24 @@
 # ───────────────────────────────────────────────────────────────────────────── 
-# Target: array_tests
-# Alias: containers::array_tests
+# Target: circular_array_tests
+# Alias: containers::circular_array_tests
 # Type: Executable
 # Dependencies: containers::gtest_targets,
 #               containers::headers
 # ─────────────────────────────────────────────────────────────────────────────
 # Target definition
-add_executable(array_tests)
+add_executable(circular_array_tests)
 
 # Target alias
-add_executable(containers::array_tests ALIAS array_tests)
+add_executable(containers::circular_array_tests ALIAS circular_array_tests)
 
 # Target sources
-target_sources(array_tests
+target_sources(circular_array_tests
     PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/array_tests.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/circular_array_tests.cpp
 )
 
 # Target dependencies
-target_link_libraries(array_tests
+target_link_libraries(circular_array_tests
     PRIVATE
         containers::gtest_targets
         containers::headers
@@ -26,6 +26,6 @@ target_link_libraries(array_tests
 
 # Register every Google Test case with CTest. Discovery runs when the tests
 # run, in the same environment, so shared libraries from Conan are found.
-gtest_discover_tests(array_tests
+gtest_discover_tests(circular_array_tests
     DISCOVERY_MODE PRE_TEST
 )
