@@ -9,7 +9,7 @@ include(GoogleTest)
 #               GTest::gtest_main
 # ─────────────────────────────────────────────────────────────────────────────
 # Target definition
-add_library(gtest_target INTERFACE)
+add_library(gtest_targets INTERFACE)
 
 # Target alias
 add_library(containers::gtest_targets ALIAS gtest_targets)
