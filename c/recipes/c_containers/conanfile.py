@@ -12,30 +12,29 @@ class CContainers(ConanFile):
     exports_sources = ("CMakeLists.txt", "cmake/*", "include/*", "src/*", "tests/*")
 
     options = {
+        "build_benchmarks": [True, False],
         "build_shared_libs": [True, False],
         "build_tests": [True, False]
     }
 
     default_options = {
+        "build_benchmarks": False,
         "build_shared_libs": True,
         "build_tests": False
     }
 
-    def configure(self) -> None:
-        if self.settings.build_type == "Debug":
-            # Debug builds always build the tests. Setting .value bypasses
-            # Conan's check that stops configure() changing an option.
-            self.options.build_tests.value = True
-
     def build_requirements(self) -> None:
         self.tool_requires("cmake/[>=4.3.0]")
+        if bool(self.options.build_benchmarks):
+            self.test_requires("benchmark/[>=1.10.0]")
         if bool(self.options.build_tests):
-            self.test_requires("gtest/1.17.0")
+            self.test_requires("gtest/[>=1.17.0]")
 
     def layout(self) -> None: cmake_layout(self)
 
     def generate(self) -> None:
         toolchain = CMakeToolchain(self)
+        toolchain.variables["BUILD_BENCHMARKS"] = bool(self.options.build_benchmarks)
         toolchain.variables["BUILD_SHARED_LIBS"] = bool(self.options.build_shared_libs)
         toolchain.variables["BUILD_TESTS"] = bool(self.options.build_tests)
         toolchain.generate()
@@ -46,9 +45,6 @@ class CContainers(ConanFile):
         cmake.configure()
         cmake.build()
         if bool(self.options.build_tests):
-            # Runs ctest directly. CMake.test would hand these
-            # arguments to 'cmake --build'. Skip with
-            # -c tools.build:skip_test=True
             cmake.ctest(cli_args=["--output-on-failure"])
 
     def package(self) -> None: CMake(self).install()
