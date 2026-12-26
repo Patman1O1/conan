@@ -12,38 +12,28 @@ class Containers(ConanFile):
     exports_sources = ("CMakeLists.txt", "cmake/*", "include/*", "tests/*")
 
     options = {
-        "build_all": [True, False],
         "build_benchmarks": [True, False],
         "build_tests": [True, False]
     }
 
     default_options = {
-        "build_all": False,
         "build_benchmarks": False,
         "build_tests": False
     }
 
-    @property
-    def build_benchmarks(self) -> bool:
-        return bool(self.options.build_all) or bool(self.options.build_benchmarks)
-
-    @property
-    def build_tests(self) -> bool:
-        return bool(self.options.build_all) or bool(self.options.build_tests)
-
     def build_requirements(self) -> None:
         self.tool_requires("cmake/[>=4.3.0]")
-        if self.build_benchmarks:
+        if bool(self.options.build_benchmarks):
             self.test_requires("benchmark/[>=1.10.0]")
-        if self.build_tests:
+        if bool(self.options.build_tests):
             self.test_requires("gtest/[>=1.17.0]")
 
     def layout(self) -> None: cmake_layout(self)
 
     def generate(self) -> None:
         toolchain = CMakeToolchain(self)
-        toolchain.variables["BUILD_BENCHMARKS"] = self.build_benchmarks
-        toolchain.variables["BUILD_TESTS"] = self.build_tests
+        toolchain.variables["BUILD_BENCHMARKS"] = bool(self.options.build_benchmarks)
+        toolchain.variables["BUILD_TESTS"] = bool(self.options.build_tests)
         toolchain.generate()
         CMakeDeps(self).generate()
 
@@ -51,7 +41,7 @@ class Containers(ConanFile):
         cmake = CMake(self)
         cmake.configure()
         cmake.build()
-        if self.build_tests:
+        if bool(self.options.build_tests):
             cmake.ctest(cli_args=["--output-on-failure"])
 
     def package(self) -> None: CMake(self).install()
