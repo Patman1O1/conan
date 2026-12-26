@@ -1,6 +1,0 @@
-sources:
-  "0.1.0":
-    # TODO: point this at the released source archive of 0.1.0
-    # and replace the sha256 with that archive's checksum (`sha256sum <file>`).
-    url: "https://github.com/OWNER/containers/archive/refs/tags/v0.1.0.tar.gz"
-    sha256: "________________________________________________________________"
