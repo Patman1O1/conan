@@ -3,9 +3,9 @@
 #include <gtest/gtest.h>
 
 // Local Includes
-#include <containers/circular_array.hpp>
+#include <containers/vector.hpp>
 
 
-namespace containers::circular_array_testing {
+namespace containers::vector_testing {
 
-} // namespace containers::circular_array_testing
+} // namespace containers::vector_testing
