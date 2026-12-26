@@ -41,6 +41,7 @@ if(PROJECT_IS_TOP_LEVEL)
     set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 
     # Project Options
+    option(BUILD_BENCHMARKS "Build the project's benchmark suite" OFF)
     option(BUILD_TESTS "Build the project's test suite" OFF)
 
     # Set default build type if not specified
@@ -56,6 +57,10 @@ if(PROJECT_IS_TOP_LEVEL)
 endif()
 
 # ── Dependencies ─────────────────────────────────────────────────────────────
+if(BUILD_BENCHMARKS)
+    find_package(benchmark REQUIRED)
+endif()
+
 if(BUILD_TESTS)
     find_package(GTest REQUIRED)
 endif()
@@ -71,20 +76,17 @@ endif()
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Target: containers_headers
-# Alias: containers::containers_headers
+# Alias: containers::headers
 # Type: Interface Library
 # ───────────────────────────────────────────────────────────────────────────── 
 # Target definition
-add_library(containers_headers INTERFACE)
+add_library(headers INTERFACE)
 
 # Target alias
-add_library(containers::containers_headers 
-    ALIAS
-        containers_headers
-)
+add_library(containers::headers ALIAS headers)
 
 # Target headers
-target_include_directories(containers_headers
+target_include_directories(headers
     INTERFACE
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
@@ -94,22 +96,16 @@ target_include_directories(containers_headers
 # Target: containers
 # Alias: containers::containers
 # Type: Interface Library
-# Dependencies: containers::containers_headers
+# Dependencies: containers::headers
 # ─────────────────────────────────────────────────────────────────────────────
 # Target definition
 add_library(containers INTERFACE)
 
 # Target alias
-add_library(containers::containers
-    ALIAS
-        containers
-)
+add_library(containers::containers ALIAS containers)
 
 # Target dependencies
-target_link_libraries(containers
-    INTERFACE
-        containers::containers_headers
-)
+target_link_libraries(containers INTERFACE containers::headers)
 
 # Target properties
 set_target_properties(containers PROPERTIES
@@ -131,9 +127,11 @@ if(NOT CMAKE_SKIP_INSTALL_RULES)
 endif()
 
 # ── Subdirectories ───────────────────────────────────────────────────────────
+if(BUILD_BENCHMARKS)
+    add_subdirectory(benchmarks)
+endif()
+
 if(BUILD_TESTS)
-    # Register tests with CTest here, at the top level, so that running
-    # `ctest` in the build directory finds them.
     enable_testing()
     add_subdirectory(tests)
 endif()
