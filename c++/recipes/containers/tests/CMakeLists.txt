@@ -2,37 +2,23 @@
 include(GoogleTest)
 
 # ───────────────────────────────────────────────────────────────────────────── 
-# Target: containers_test
-# Alias: containers::containers_test
-# Type: Executable
-# Dependencies: GTest::gtest_main,
-#               GTest::gmock_main,
-#               containers::containers_headers
+# Target: gtest_targets
+# Alias: containers::gtest_targets
+# Type: Interface Library
+# Dependencies: GTest::gmock_main,
+#               GTest::gtest_main
 # ─────────────────────────────────────────────────────────────────────────────
 # Target definition
-add_executable(containers_test)
+add_library(gtest_target INTERFACE)
 
 # Target alias
-add_executable(containers::containers_test
-    ALIAS containers_test
-)
-
-# Target sources
-target_sources(containers_test
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/containers_test.cpp
-)
+add_library(gtest_target ALIAS containers::gtest_targets)
 
 # Target dependencies
-target_link_libraries(containers_test
-    PRIVATE
-        containers::containers_headers
-        GTest::gtest_main
+target_link_libraries(gtest_targets
+    INTERFACE
         GTest::gmock_main
+        GTest::gtest_main
 )
 
-# Register every Google Test case with CTest. Discovery runs when the tests
-# run, in the same environment, so shared libraries from Conan are found.
-gtest_discover_tests(containers_test
-    DISCOVERY_MODE PRE_TEST
-)
+# ── Subdirectories ───────────────────────────────────────────────────────────
