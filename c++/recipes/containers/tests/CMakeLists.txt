@@ -12,7 +12,7 @@ include(GoogleTest)
 add_library(gtest_target INTERFACE)
 
 # Target alias
-add_library(gtest_target ALIAS containers::gtest_targets)
+add_library(containers::gtest_targets ALIAS gtest_targets)
 
 # Target dependencies
 target_link_libraries(gtest_targets
