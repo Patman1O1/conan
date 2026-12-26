@@ -934,11 +934,11 @@ namespace containers::array_testing {
 
     // ── Function Tests ──────────────────────────────────────────────────────
     TEST_F(function_tests, get__returns_element) {
-        static_assert(collections::get<0>(values) == 3);
-        static_assert(collections::get<3>(values) == 1);
+        static_assert(containers::get<0>(values) == 3);
+        static_assert(containers::get<3>(values) == 1);
 
         int_array arr = values;
-        collections::get<1>(arr) = 8;
+        containers::get<1>(arr) = 8;
 
         EXPECT_EQ(arr[1], 8);
     }
@@ -946,28 +946,28 @@ namespace containers::array_testing {
     TEST_F(function_tests, get__value_categories) {
         static_assert(
             std::is_same_v<
-                decltype(collections::get<0>(std::declval<int_array&>())),
+                decltype(containers::get<0>(std::declval<int_array&>())),
                 int&
             >
         );
         static_assert(
             std::is_same_v<
                 decltype(
-                    collections::get<0>(std::declval<const int_array&>())
+                    containers::get<0>(std::declval<const int_array&>())
                 ),
                 const int&
             >
         );
         static_assert(
             std::is_same_v<
-                decltype(collections::get<0>(std::declval<int_array>())),
+                decltype(containers::get<0>(std::declval<int_array>())),
                 int&&
             >
         );
         static_assert(
             std::is_same_v<
                 decltype(
-                    collections::get<0>(std::declval<const int_array>())
+                    containers::get<0>(std::declval<const int_array>())
                 ),
                 const int&&
             >
@@ -979,7 +979,7 @@ namespace containers::array_testing {
     TEST_F(function_tests, get__moves_from_rvalue) {
         move_only_array arr{std::make_unique<int>(42)};
 
-        const std::unique_ptr<int> value = collections::get<0>(std::move(arr));
+        const std::unique_ptr<int> value = containers::get<0>(std::move(arr));
 
         EXPECT_EQ(*value, 42);
         EXPECT_EQ(arr[0], nullptr);
@@ -1028,7 +1028,7 @@ namespace containers::array_testing {
 
     TEST_F(function_tests, to_array__copies_c_array) {
         constexpr int raw[] = {5, 6, 7};
-        constexpr auto arr = collections::to_array(raw);
+        constexpr auto arr = containers::to_array(raw);
 
         static_assert(std::is_same_v<decltype(arr), const array<int, 3>>);
         static_assert(arr == array<int, 3>{5, 6, 7});
@@ -1037,7 +1037,7 @@ namespace containers::array_testing {
     }
 
     TEST_F(function_tests, to_array__copies_string_literal) {
-        constexpr auto arr = collections::to_array("hi");
+        constexpr auto arr = containers::to_array("hi");
 
         static_assert(std::is_same_v<decltype(arr), const array<char, 3>>);
         static_assert(arr == array<char, 3>{'h', 'i', '\0'});
@@ -1051,7 +1051,7 @@ namespace containers::array_testing {
             std::make_unique<int>(2)
         };
 
-        const auto arr = collections::to_array(std::move(raw));
+        const auto arr = containers::to_array(std::move(raw));
 
         static_assert(std::is_same_v<decltype(arr), const move_only_array>);
         EXPECT_EQ(*arr[0], 1);
