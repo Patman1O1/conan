@@ -7,11 +7,11 @@
 #include <benchmark/benchmark.h>
 
 // Local Includes
-#include <collections/array.hpp>
+#include <containers/array.hpp>
 
-namespace collections::array_benchmarks {
+namespace containers::array_benchmarks {
 
-} // namespace collections::array_benchmarks
+} // namespace containers::array_benchmarks
 
 
 // ── Main ────────────────────────────────────────────────────────────────────
