@@ -9,10 +9,10 @@ include(GoogleTest)
 #               GTest::gtest_main
 # ─────────────────────────────────────────────────────────────────────────────
 # Target definition
-add_library(gtest_target INTERFACE)
+add_library(gtest_targets INTERFACE)
 
 # Target alias
-add_library(gtest_target ALIAS containers::gtest_targets)
+add_library(containers::gtest_targets ALIAS gtest_targets)
 
 # Target dependencies
 target_link_libraries(gtest_targets
@@ -22,3 +22,4 @@ target_link_libraries(gtest_targets
 )
 
 # ── Subdirectories ───────────────────────────────────────────────────────────
+add_subdirectory(array)
