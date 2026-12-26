@@ -12,29 +12,38 @@ class Containers(ConanFile):
     exports_sources = ("CMakeLists.txt", "cmake/*", "include/*", "tests/*")
 
     options = {
+        "build_all": [True, False],
+        "build_benchmarks": [True, False],
         "build_tests": [True, False]
     }
 
     default_options = {
+        "build_all": False,
+        "build_benchmarks": False,
         "build_tests": False
     }
 
-    def configure(self) -> None:
-        if self.settings.build_type == "Debug":
-            # Debug builds always build the tests. Setting .value bypasses
-            # Conan's check that stops configure() changing an option.
-            self.options.build_tests.value = True
+    @property
+    def build_benchmarks(self) -> bool:
+        return bool(self.options.build_all) or bool(self.options.build_benchmarks)
+
+    @property
+    def build_tests(self) -> bool:
+        return bool(self.options.build_all) or bool(self.options.build_tests)
 
     def build_requirements(self) -> None:
         self.tool_requires("cmake/[>=4.3.0]")
-        if bool(self.options.build_tests):
-            self.test_requires("gtest/1.17.0")
+        if self.build_benchmarks:
+            self.test_requires("benchmark/[>=1.10.0]")
+        if self.build_tests:
+            self.test_requires("gtest/[>=1.17.0]")
 
     def layout(self) -> None: cmake_layout(self)
 
     def generate(self) -> None:
         toolchain = CMakeToolchain(self)
-        toolchain.variables["BUILD_TESTS"] = bool(self.options.build_tests)
+        toolchain.variables["BUILD_BENCHMARKS"] = self.build_benchmarks
+        toolchain.variables["BUILD_TESTS"] = self.build_tests
         toolchain.generate()
         CMakeDeps(self).generate()
 
@@ -42,10 +51,7 @@ class Containers(ConanFile):
         cmake = CMake(self)
         cmake.configure()
         cmake.build()
-        if bool(self.options.build_tests):
-            # Runs ctest directly. CMake.test would hand these
-            # arguments to 'cmake --build'. Skip with
-            # -c tools.build:skip_test=True
+        if self.build_tests:
             cmake.ctest(cli_args=["--output-on-failure"])
 
     def package(self) -> None: CMake(self).install()
