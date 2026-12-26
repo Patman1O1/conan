@@ -287,16 +287,16 @@ namespace containers {
             return array<std::remove_cv_t<T>, N>{std::move(arr[I])...};
         }(std::make_index_sequence<N>());
     }
-} // namespace collections
+} // namespace containers
 
 // ── Tuple Protocol ──────────────────────────────────────────────────────────
 // Lets `auto [a, b, c] = arr;` unpack an array, as it does a `std::array`.
 template<typename T, std::size_t N>
-struct std::tuple_size<collections::array<T, N>>
+struct std::tuple_size<containers::array<T, N>>
     : std::integral_constant<std::size_t, N> {};
 
 template<std::size_t I, typename T, std::size_t N>
-struct std::tuple_element<I, collections::array<T, N>> {
+struct std::tuple_element<I, containers::array<T, N>> {
     static_assert(I < N, "std::tuple_element: index out of range");
 
     using type = T;
