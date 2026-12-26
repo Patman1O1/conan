@@ -28,21 +28,9 @@ namespace containers::detail::list {
     class const_iterator {
     public:
         // ── Type Aliases (Public) ───────────────────────────────────────────
-        using value_type = T;
-
-        using difference_type = std::ptrdiff_t;
-
-        using allocator_type = Allocator;
-
-        using ator_traits = std::allocator_traits<allocator_type>;
-
-        using reference = const value_type&;
-
-        using pointer = typename ator_traits::const_pointer;
-
+        
     private:
         // ── Friends ─────────────────────────────────────────────────────────
-        friend class containers::list<value_type, allocator_type>;
 
         // ── Fields ──────────────────────────────────────────────────────────
 
