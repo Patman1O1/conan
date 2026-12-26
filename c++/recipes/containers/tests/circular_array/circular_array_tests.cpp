@@ -1,0 +1,1192 @@
+// ISO C Includes
+#include <cstddef>
+
+// ISO C++ Includes
+#include <algorithm>
+#include <compare>
+#include <concepts>
+#include <functional>
+#include <iterator>
+#include <limits>
+#include <memory>
+#include <ranges>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+// Google Test Includes
+#include <gtest/gtest.h>
+#include <gmock/gmock.h>
+
+// Local Includes
+#include <containers/circular_array.hpp>
+
+namespace containers::circular_array_testing {
+    // ── Using Declarations ──────────────────────────────────────────────────
+    using containers::circular_array;
+
+    namespace {
+        // ── Test Fixtures ───────────────────────────────────────────────────
+        class type_alias_tests : public ::testing::Test {};
+
+        class layout_tests : public ::testing::Test {};
+
+        class constructor_tests : public ::testing::Test {};
+
+        class destructor_tests : public ::testing::Test {};
+
+        class operator_tests : public ::testing::Test {};
+
+        class method_tests : public ::testing::Test {};
+
+        class iterator_tests : public ::testing::Test {};
+
+        // ── Type Aliases ────────────────────────────────────────────────────
+        using int_array = circular_array<int, 5>;
+
+        using empty_array = circular_array<int, 0>;
+
+        using string_array = circular_array<std::string, 3>;
+
+        using move_only_array = circular_array<std::unique_ptr<int>, 2>;
+
+        // ── `struct less_only` Definition ───────────────────────────────────
+        // Has `<` but not `<=>`, so it is ordered with `<`.
+        struct less_only {
+            // ── Fields ──────────────────────────────────────────────────────
+            int value;
+
+            // ── Operators ───────────────────────────────────────────────────
+            [[nodiscard]]
+            friend constexpr auto operator<(
+                const struct less_only& lhs,
+                const struct less_only& rhs
+            ) noexcept -> bool {
+                return lhs.value < rhs.value;
+            }
+
+            [[nodiscard]]
+            friend constexpr auto operator==(
+                const struct less_only& lhs,
+                const struct less_only& rhs
+            ) noexcept -> bool {
+                return lhs.value == rhs.value;
+            }
+        };
+
+        // ── `struct unordered` Definition ───────────────────────────────────
+        // Has neither `==`, `<` nor `<=>`.
+        struct unordered {
+            // ── Fields ──────────────────────────────────────────────────────
+            int value;
+        };
+
+        // ── `struct no_default` Definition ──────────────────────────────────
+        // Can only be made from an `int`.
+        struct no_default {
+            // ── Fields ──────────────────────────────────────────────────────
+            int value;
+
+            // ── Constructors ────────────────────────────────────────────────
+            constexpr no_default(const int value) noexcept : value(value) {}
+        };
+
+        // ── `struct explicit_default` Definition ────────────────────────────
+        // Can be default-constructed, but only explicitly, so it can't fill
+        // elements left without a value.
+        struct explicit_default {
+            // ── Fields ──────────────────────────────────────────────────────
+            int value;
+
+            // ── Constructors ────────────────────────────────────────────────
+            explicit constexpr explicit_default() noexcept : value(0) {}
+
+            constexpr explicit_default(const int value) noexcept
+                : value(value) {}
+        };
+
+        // ── `struct tagged` Definition ──────────────────────────────────────
+        // Sorts by `key` only, so `tag` shows whether a sort was stable.
+        struct tagged {
+            // ── Fields ──────────────────────────────────────────────────────
+            int key;
+
+            char tag;
+
+            // ── Operators ───────────────────────────────────────────────────
+            [[nodiscard]]
+            friend constexpr auto operator==(
+                const struct tagged&,
+                const struct tagged&
+            ) noexcept -> bool = default;
+        };
+
+        // ── `struct throwing_move` Definition ───────────────────────────────
+        // Its moves may throw, so swapping it may too.
+        struct throwing_move {
+            // ── Constructors ────────────────────────────────────────────────
+            throwing_move() = default;
+
+            throwing_move(const struct throwing_move&) = default;
+
+            throwing_move(struct throwing_move&&) noexcept(false) {}
+
+            // ── Operators ───────────────────────────────────────────────────
+            auto operator=(
+                const struct throwing_move&
+            ) -> struct throwing_move& = default;
+
+            auto operator=(
+                struct throwing_move&&
+            ) noexcept(false) -> struct throwing_move& {
+                return *this;
+            }
+        };
+
+        // ── Constants ───────────────────────────────────────────────────────
+        constexpr int_array values{0, 1, 2, 3, 4};
+
+        // `values` rotated so that it starts at 2, which puts the last two
+        // elements at the start of the buffer.
+        constexpr int_array rotated = [] {
+            int_array result = values;
+            result.rotate_left(2);
+            return result;
+        }();
+
+        // ── Concepts ────────────────────────────────────────────────────────
+        // Whether `arr.sort()` compiles.
+        template<typename A>
+        concept sortable_by_default = requires(A& arr) { arr.sort(); };
+
+        // Whether `arr.sort(less, &T::value)` compiles.
+        template<typename A>
+        concept sortable_by_value = requires(A& arr) {
+            arr.sort(std::ranges::less(), &A::value_type::value);
+        };
+
+        // ── Functions ───────────────────────────────────────────────────────
+        template<std::ranges::input_range R>
+        [[nodiscard]]
+        auto to_vector(
+            R&& range
+        ) -> std::vector<std::ranges::range_value_t<R>> {
+            return {std::ranges::begin(range), std::ranges::end(range)};
+        }
+    } // namespace
+
+    // ── Type Alias Tests ────────────────────────────────────────────────────
+    TEST_F(type_alias_tests, value_type__is_t) {
+        static_assert(std::is_same_v<int_array::value_type, int>);
+        static_assert(std::is_same_v<string_array::value_type, std::string>);
+
+        SUCCEED();
+    }
+
+    TEST_F(type_alias_tests, size_type__is_size_t) {
+        static_assert(std::is_same_v<int_array::size_type, std::size_t>);
+
+        SUCCEED();
+    }
+
+    TEST_F(type_alias_tests, difference_type__is_ptrdiff_t) {
+        static_assert(
+            std::is_same_v<int_array::difference_type, std::ptrdiff_t>
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(type_alias_tests, pointer__is_value_pointer) {
+        static_assert(std::is_same_v<int_array::pointer, int*>);
+        static_assert(std::is_same_v<int_array::const_pointer, const int*>);
+
+        SUCCEED();
+    }
+
+    TEST_F(type_alias_tests, reference__is_value_reference) {
+        static_assert(std::is_same_v<int_array::reference, int&>);
+        static_assert(
+            std::is_same_v<int_array::const_reference, const int&>
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(type_alias_tests, iterator__references) {
+        static_assert(
+            std::is_same_v<std::iter_reference_t<int_array::iterator>, int&>
+        );
+        static_assert(
+            std::is_same_v<
+                std::iter_reference_t<int_array::const_iterator>,
+                const int&
+            >
+        );
+        static_assert(
+            std::is_same_v<std::iter_value_t<int_array::const_iterator>, int>
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(type_alias_tests, reverse_iterator__reverses_iterator) {
+        static_assert(
+            std::is_same_v<
+                int_array::reverse_iterator,
+                std::reverse_iterator<int_array::iterator>
+            >
+        );
+        static_assert(
+            std::is_same_v<
+                int_array::const_reverse_iterator,
+                std::reverse_iterator<int_array::const_iterator>
+            >
+        );
+
+        SUCCEED();
+    }
+
+    // ── Layout Tests ────────────────────────────────────────────────────────
+    TEST_F(layout_tests, size__is_buffer_and_offset) {
+        static_assert(
+            sizeof(circular_array<std::size_t, 4>) ==
+            sizeof(std::size_t[4]) + sizeof(std::size_t)
+        );
+        static_assert(sizeof(empty_array) == sizeof(std::size_t));
+
+        SUCCEED();
+    }
+
+    TEST_F(layout_tests, is_trivially_copyable) {
+        static_assert(std::is_trivially_copyable_v<int_array>);
+        static_assert(std::is_trivially_copyable_v<empty_array>);
+        static_assert(!std::is_trivially_copyable_v<string_array>);
+
+        SUCCEED();
+    }
+
+    TEST_F(layout_tests, is_random_access_range) {
+        static_assert(std::ranges::random_access_range<int_array>);
+        static_assert(std::ranges::random_access_range<const int_array>);
+        static_assert(std::ranges::sized_range<int_array>);
+        static_assert(std::ranges::common_range<int_array>);
+        static_assert(std::ranges::random_access_range<empty_array>);
+
+        SUCCEED();
+    }
+
+    TEST_F(layout_tests, is_not_contiguous_range) {
+        static_assert(!std::ranges::contiguous_range<int_array>);
+
+        SUCCEED();
+    }
+
+    // ── Constructor Tests ───────────────────────────────────────────────────
+    TEST_F(constructor_tests, default_constructor__is_nothrow) {
+        static_assert(std::is_nothrow_default_constructible_v<int_array>);
+        static_assert(std::is_nothrow_default_constructible_v<string_array>);
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, default_constructor__is_not_constructible) {
+        static_assert(
+            !std::is_default_constructible_v<
+                circular_array<struct no_default, 2>
+            >
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, default_constructor__default_constructs) {
+        const string_array arr;
+
+        EXPECT_TRUE(std::ranges::all_of(arr, &std::string::empty));
+    }
+
+    TEST_F(constructor_tests, default_constructor__zeroes_elements) {
+        constexpr int_array arr;
+        constexpr int_array braced{};
+
+        static_assert(std::ranges::all_of(arr, [](int x) { return x == 0; }));
+        static_assert(braced == arr);
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, default_constructor__explicit_default) {
+        const circular_array<struct explicit_default, 2> arr;
+
+        EXPECT_EQ(arr[0].value, 0);
+        EXPECT_EQ(arr[1].value, 0);
+    }
+
+    TEST_F(constructor_tests, value_constructor__initializes_all) {
+        static_assert(values[0] == 0);
+        static_assert(values[2] == 2);
+        static_assert(values[4] == 4);
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, value_constructor__value_initializes_rest) {
+        constexpr int_array arr{7, 8};
+
+        static_assert(arr[0] == 7);
+        static_assert(arr[1] == 8);
+        static_assert(arr[2] == 0);
+        static_assert(arr[4] == 0);
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, value_constructor__copy_list_initialization) {
+        const string_array arr = {"a", "b"};
+
+        EXPECT_THAT(arr, ::testing::ElementsAre("a", "b", ""));
+    }
+
+    TEST_F(constructor_tests, value_constructor__rejects_too_many) {
+        static_assert(
+            !std::is_constructible_v<circular_array<int, 2>, int, int, int>
+        );
+        static_assert(!std::is_constructible_v<empty_array, int>);
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, value_constructor__rejects_narrowing) {
+        static_assert(
+            !std::is_constructible_v<circular_array<int, 2>, double>
+        );
+        static_assert(!std::is_constructible_v<circular_array<char, 2>, int>);
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, value_constructor__rejects_wrong_type) {
+        static_assert(!std::is_constructible_v<int_array, std::string>);
+        static_assert(!std::is_constructible_v<string_array, int>);
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, value_constructor__without_default) {
+        constexpr circular_array<struct no_default, 2> arr{1, 2};
+
+        static_assert(arr[0].value == 1);
+        static_assert(arr[1].value == 2);
+        static_assert(
+            !std::is_constructible_v<circular_array<struct no_default, 2>, int>
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, value_constructor__explicit_default) {
+        static_assert(
+            std::is_constructible_v<
+                circular_array<struct explicit_default, 2>,
+                int,
+                int
+            >
+        );
+        static_assert(
+            !std::is_constructible_v<
+                circular_array<struct explicit_default, 2>,
+                int
+            >
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, value_constructor__moves_rvalues) {
+        auto value = std::make_unique<int>(42);
+        const int* const address = value.get();
+
+        const move_only_array arr{std::move(value)};
+
+        EXPECT_EQ(value, nullptr);
+        EXPECT_EQ(arr[0].get(), address);
+        EXPECT_EQ(arr[1], nullptr);
+    }
+
+    TEST_F(constructor_tests, value_constructor__is_nothrow) {
+        static_assert(std::is_nothrow_constructible_v<int_array, int, int>);
+        static_assert(
+            !std::is_nothrow_constructible_v<string_array, const char*>
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, deduction_guide__deduces_type_and_size) {
+        constexpr circular_array arr{1, 2, 3};
+
+        static_assert(
+            std::is_same_v<decltype(arr), const circular_array<int, 3>>
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, copy_constructor__is_trivial) {
+        static_assert(std::is_trivially_copy_constructible_v<int_array>);
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, copy_constructor__is_not_constructible) {
+        static_assert(!std::is_copy_constructible_v<move_only_array>);
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, copy_constructor__keeps_rotation) {
+        constexpr int_array copy = rotated;
+
+        static_assert(copy == rotated);
+        static_assert(copy[0] == 2);
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, move_constructor__is_nothrow) {
+        static_assert(std::is_nothrow_move_constructible_v<int_array>);
+        static_assert(std::is_nothrow_move_constructible_v<move_only_array>);
+
+        SUCCEED();
+    }
+
+    TEST_F(constructor_tests, move_constructor__moves) {
+        auto value = std::make_unique<int>(42);
+        const int* const address = value.get();
+        move_only_array src_arr{std::move(value)};
+
+        const move_only_array dst_arr = std::move(src_arr);
+
+        EXPECT_EQ(src_arr[0], nullptr);
+        EXPECT_EQ(dst_arr[0].get(), address);
+    }
+
+    TEST_F(constructor_tests, empty__is_constructible) {
+        constexpr empty_array arr{};
+
+        static_assert(arr.empty());
+        static_assert(arr.size() == 0);
+        static_assert(
+            std::is_default_constructible_v<
+                circular_array<struct no_default, 0>
+            >
+        );
+
+        SUCCEED();
+    }
+
+    // ── Destructor Tests ────────────────────────────────────────────────────
+    TEST_F(destructor_tests, is_trivial) {
+        static_assert(std::is_trivially_destructible_v<int_array>);
+
+        SUCCEED();
+    }
+
+    TEST_F(destructor_tests, is_not_trivial) {
+        static_assert(!std::is_trivially_destructible_v<string_array>);
+
+        SUCCEED();
+    }
+
+    TEST_F(destructor_tests, destroys_elements) {
+        const auto value = std::make_shared<int>(42);
+
+        {
+            const circular_array<std::shared_ptr<int>, 3> arr{value, value};
+
+            EXPECT_EQ(value.use_count(), 3);
+        }
+
+        EXPECT_EQ(value.use_count(), 1);
+    }
+
+    // ── Operator Tests ──────────────────────────────────────────────────────
+    TEST_F(operator_tests, copy_assignment__is_trivial) {
+        static_assert(std::is_trivially_copy_assignable_v<int_array>);
+
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, copy_assignment__keeps_rotation) {
+        int_array arr = values;
+
+        arr = rotated;
+
+        EXPECT_EQ(arr, rotated);
+        EXPECT_EQ(arr[0], 2);
+    }
+
+    TEST_F(operator_tests, move_assignment__moves) {
+        auto value = std::make_unique<int>(42);
+        const int* const address = value.get();
+        move_only_array src_arr{std::move(value)};
+        move_only_array dst_arr;
+
+        dst_arr = std::move(src_arr);
+
+        EXPECT_EQ(src_arr[0], nullptr);
+        EXPECT_EQ(dst_arr[0].get(), address);
+    }
+
+    TEST_F(operator_tests, subscript__returns_element) {
+        int_array arr = values;
+
+        arr[2] = 9;
+
+        EXPECT_EQ(arr[2], 9);
+        EXPECT_EQ(&arr[2], &arr.at(2));
+    }
+
+    TEST_F(operator_tests, subscript__wraps) {
+        static_assert(values[5] == 0);
+        static_assert(values[7] == 2);
+        static_assert(values[5 * 1000 + 3] == 3);
+        static_assert(values[std::numeric_limits<std::size_t>::max()] ==
+                      values[std::numeric_limits<std::size_t>::max() % 5]);
+
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, subscript__follows_rotation) {
+        static_assert(rotated[0] == 2);
+        static_assert(rotated[2] == 4);
+        static_assert(rotated[3] == 0);
+        static_assert(rotated[4] == 1);
+        static_assert(rotated[6] == 3);
+
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, subscript__const_returns_const_reference) {
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<const int_array&>()[0]),
+                const int&
+            >
+        );
+        static_assert(
+            std::is_same_v<decltype(std::declval<int_array&>()[0]), int&>
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, equality__true_cases) {
+        static_assert(values == int_array{0, 1, 2, 3, 4});
+        static_assert(rotated == int_array{2, 3, 4, 0, 1});
+        static_assert(empty_array() == empty_array());
+
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, equality__ignores_where_buffer_starts) {
+        // The same elements in the same order, starting at different slots.
+        constexpr int_array other = [] {
+            int_array result{4, 0, 1, 2, 3};
+            result.rotate_left();
+            return result;
+        }();
+
+        static_assert(other == values);
+
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, equality__false_cases) {
+        static_assert(values != rotated);
+        static_assert(values != int_array{0, 1, 2, 3, 5});
+
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, equality__not_comparable) {
+        static_assert(
+            !std::equality_comparable<circular_array<struct unordered, 2>>
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, three_way__strong_ordering) {
+        static_assert(
+            std::is_same_v<
+                decltype(values <=> values),
+                std::strong_ordering
+            >
+        );
+        static_assert((values <=> rotated) < 0);
+        static_assert((rotated <=> values) > 0);
+        static_assert((rotated <=> int_array{2, 3, 4, 0, 1}) == 0);
+
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, three_way__weak_ordering) {
+        using less_array = circular_array<struct less_only, 2>;
+        constexpr less_array lhs{1, 2};
+        constexpr less_array rhs{1, 3};
+
+        static_assert(
+            std::is_same_v<decltype(lhs <=> rhs), std::weak_ordering>
+        );
+        static_assert((lhs <=> rhs) == std::weak_ordering::less);
+        static_assert((lhs <=> lhs) == std::weak_ordering::equivalent);
+
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, three_way__partial_ordering) {
+        constexpr double nan = std::numeric_limits<double>::quiet_NaN();
+        const circular_array<double, 2> lhs{1.0, nan};
+        const circular_array<double, 2> rhs{1.0, 2.0};
+
+        EXPECT_EQ(lhs <=> rhs, std::partial_ordering::unordered);
+    }
+
+    TEST_F(operator_tests, three_way__not_comparable) {
+        static_assert(
+            !std::three_way_comparable<circular_array<struct unordered, 2>>
+        );
+
+        SUCCEED();
+    }
+
+    // ── Method Tests ────────────────────────────────────────────────────────
+    TEST_F(method_tests, at__returns_element) {
+        int_array arr = rotated;
+
+        EXPECT_EQ(arr.at(0), 2);
+        EXPECT_EQ(arr.at(4), 1);
+        EXPECT_EQ(&arr.at(3), &arr[3]);
+
+        arr.at(1) = 7;
+
+        EXPECT_EQ(arr[1], 7);
+        EXPECT_EQ(std::as_const(arr).at(1), 7);
+    }
+
+    TEST_F(method_tests, at__does_not_wrap) {
+        int_array arr = values;
+        const int_array& const_arr = arr;
+
+        EXPECT_THROW(static_cast<void>(arr.at(5)), std::out_of_range);
+        EXPECT_THROW(
+            static_cast<void>(const_arr.at(100)),
+            std::out_of_range
+        );
+        EXPECT_THROW(
+            static_cast<void>(empty_array().at(0)),
+            std::out_of_range
+        );
+    }
+
+    TEST_F(method_tests, front_back__follow_rotation) {
+        static_assert(values.front() == 0);
+        static_assert(values.back() == 4);
+        static_assert(rotated.front() == 2);
+        static_assert(rotated.back() == 1);
+
+        int_array arr = rotated;
+        arr.front() = 8;
+        arr.back() = 9;
+
+        EXPECT_EQ(arr[0], 8);
+        EXPECT_EQ(arr[4], 9);
+    }
+
+    TEST_F(method_tests, begin_end__walk_in_order) {
+        EXPECT_THAT(to_vector(values), ::testing::ElementsAre(0, 1, 2, 3, 4));
+        EXPECT_THAT(to_vector(rotated), ::testing::ElementsAre(2, 3, 4, 0, 1));
+    }
+
+    TEST_F(method_tests, begin_end__const_iterators) {
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<const int_array&>().begin()),
+                int_array::const_iterator
+            >
+        );
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<int_array&>().cbegin()),
+                int_array::const_iterator
+            >
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, begin_end__empty) {
+        empty_array arr;
+
+        EXPECT_EQ(arr.begin(), arr.end());
+        EXPECT_EQ(arr.rbegin(), arr.rend());
+        EXPECT_EQ(std::ranges::distance(arr), 0);
+    }
+
+    TEST_F(method_tests, rbegin_rend__reverse) {
+        int_array arr = rotated;
+
+        EXPECT_THAT(
+            std::vector<int>(arr.rbegin(), arr.rend()),
+            ::testing::ElementsAre(1, 0, 4, 3, 2)
+        );
+        EXPECT_THAT(
+            std::vector<int>(arr.crbegin(), arr.crend()),
+            ::testing::ElementsAre(1, 0, 4, 3, 2)
+        );
+
+        *arr.rbegin() = 7;
+
+        EXPECT_EQ(arr[4], 7);
+    }
+
+    TEST_F(method_tests, empty_size_max_size__are_static) {
+        static_assert(!int_array::empty());
+        static_assert(empty_array::empty());
+        static_assert(int_array::size() == 5);
+        static_assert(int_array::max_size() == 5);
+        static_assert(std::ranges::size(values) == 5);
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, rotate_left__by_one) {
+        int_array arr = values;
+
+        arr.rotate_left();
+
+        EXPECT_THAT(to_vector(arr), ::testing::ElementsAre(1, 2, 3, 4, 0));
+    }
+
+    TEST_F(method_tests, rotate_left__by_k) {
+        static_assert(rotated == int_array{2, 3, 4, 0, 1});
+
+        int_array arr = rotated;
+        arr.rotate_left(4);
+
+        EXPECT_THAT(to_vector(arr), ::testing::ElementsAre(1, 2, 3, 4, 0));
+    }
+
+    TEST_F(method_tests, rotate_left__wraps) {
+        int_array arr = values;
+
+        arr.rotate_left(5);
+
+        EXPECT_EQ(arr, values);
+
+        arr.rotate_left(12);
+
+        EXPECT_EQ(arr, (int_array{2, 3, 4, 0, 1}));
+
+        arr.rotate_left(std::numeric_limits<std::size_t>::max());
+        arr.rotate_right(std::numeric_limits<std::size_t>::max());
+
+        EXPECT_EQ(arr, (int_array{2, 3, 4, 0, 1}));
+    }
+
+    TEST_F(method_tests, rotate_left__does_not_move_elements) {
+        int_array arr = values;
+        const int* const address = &arr[3];
+
+        arr.rotate_left(2);
+
+        EXPECT_EQ(&arr[1], address);
+    }
+
+    TEST_F(method_tests, rotate_right__by_one) {
+        int_array arr = values;
+
+        arr.rotate_right();
+
+        EXPECT_THAT(to_vector(arr), ::testing::ElementsAre(4, 0, 1, 2, 3));
+    }
+
+    TEST_F(method_tests, rotate_right__undoes_rotate_left) {
+        int_array arr = values;
+
+        for (std::size_t k = 0; k < 12; ++k) {
+            arr.rotate_left(k);
+            arr.rotate_right(k);
+
+            EXPECT_EQ(arr, values) << "k = " << k;
+        }
+    }
+
+    TEST_F(method_tests, rotate__is_noexcept) {
+        static_assert(noexcept(std::declval<string_array&>().rotate_left()));
+        static_assert(noexcept(std::declval<string_array&>().rotate_right()));
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, rotate__empty_does_nothing) {
+        empty_array arr;
+
+        arr.rotate_left(3);
+        arr.rotate_right(3);
+
+        EXPECT_EQ(arr.begin(), arr.end());
+    }
+
+    TEST_F(method_tests, push_back__keeps_latest) {
+        circular_array<int, 3> arr{};
+
+        for (int i = 1; i <= 7; ++i) {
+            arr.push_back(i);
+        }
+
+        EXPECT_THAT(to_vector(arr), ::testing::ElementsAre(5, 6, 7));
+    }
+
+    TEST_F(method_tests, push_back__moves) {
+        move_only_array arr{
+            std::make_unique<int>(1),
+            std::make_unique<int>(2)
+        };
+        auto value = std::make_unique<int>(3);
+
+        arr.push_back(std::move(value));
+
+        EXPECT_EQ(value, nullptr);
+        EXPECT_EQ(*arr[0], 2);
+        EXPECT_EQ(*arr[1], 3);
+    }
+
+    TEST_F(method_tests, push_back__copies) {
+        string_array arr{"a", "b", "c"};
+        const std::string value = "d";
+
+        arr.push_back(value);
+
+        EXPECT_EQ(value, "d");
+        EXPECT_THAT(arr, ::testing::ElementsAre("b", "c", "d"));
+    }
+
+    TEST_F(method_tests, push_front__keeps_latest) {
+        circular_array<int, 3> arr{};
+
+        for (int i = 1; i <= 7; ++i) {
+            arr.push_front(i);
+        }
+
+        EXPECT_THAT(to_vector(arr), ::testing::ElementsAre(7, 6, 5));
+    }
+
+    TEST_F(method_tests, make_contiguous__returns_elements_in_order) {
+        int_array arr = rotated;
+
+        const std::span<int, 5> elements = arr.make_contiguous();
+
+        EXPECT_THAT(elements, ::testing::ElementsAre(2, 3, 4, 0, 1));
+        EXPECT_EQ(arr, rotated);
+        EXPECT_EQ(elements.data(), &arr.front());
+        EXPECT_EQ(&elements[4], &arr.back());
+    }
+
+    TEST_F(method_tests, make_contiguous__keeps_rotating) {
+        int_array arr = rotated;
+        static_cast<void>(arr.make_contiguous());
+
+        arr.rotate_right(2);
+
+        EXPECT_EQ(arr, values);
+    }
+
+    TEST_F(method_tests, make_contiguous__empty) {
+        empty_array arr;
+
+        EXPECT_TRUE(arr.make_contiguous().empty());
+    }
+
+    TEST_F(method_tests, fill__sets_every_element) {
+        string_array arr{"a", "b", "c"};
+        arr.rotate_left();
+
+        arr.fill("z");
+
+        EXPECT_THAT(arr, ::testing::Each("z"));
+    }
+
+    TEST_F(method_tests, swap__exchanges_elements_and_rotation) {
+        int_array lhs = values;
+        int_array rhs = rotated;
+
+        lhs.swap(rhs);
+
+        EXPECT_EQ(lhs, rotated);
+        EXPECT_EQ(rhs, values);
+    }
+
+    TEST_F(method_tests, swap__free_function) {
+        move_only_array lhs{std::make_unique<int>(1)};
+        move_only_array rhs{std::make_unique<int>(2)};
+        rhs.rotate_left();
+
+        using std::swap;
+        swap(lhs, rhs);
+
+        EXPECT_EQ(lhs[0], nullptr);
+        EXPECT_EQ(*lhs[1], 2);
+        EXPECT_EQ(*rhs[0], 1);
+    }
+
+    TEST_F(method_tests, swap__is_nothrow) {
+        static_assert(std::is_nothrow_swappable_v<int_array>);
+        static_assert(std::is_nothrow_swappable_v<move_only_array>);
+        static_assert(
+            std::is_nothrow_swappable_v<
+                circular_array<struct throwing_move, 0>
+            >
+        );
+        static_assert(
+            !std::is_nothrow_swappable_v<
+                circular_array<struct throwing_move, 2>
+            >
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, sort__sorts_rotated) {
+        constexpr int_array sorted = [] {
+            int_array result{3, 0, 4, 1, 2};
+            result.rotate_left(3);
+            result.sort();
+            return result;
+        }();
+
+        static_assert(sorted == values);
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, sort__with_comparator) {
+        int_array arr = rotated;
+
+        arr.sort(std::ranges::greater());
+
+        EXPECT_THAT(to_vector(arr), ::testing::ElementsAre(4, 3, 2, 1, 0));
+    }
+
+    TEST_F(method_tests, sort__with_projection) {
+        string_array arr{"ccc", "a", "bb"};
+        arr.rotate_right();
+
+        arr.sort(std::ranges::less(), &std::string::size);
+
+        EXPECT_THAT(arr, ::testing::ElementsAre("a", "bb", "ccc"));
+    }
+
+    TEST_F(method_tests, sort__move_only) {
+        move_only_array arr{
+            std::make_unique<int>(2),
+            std::make_unique<int>(1)
+        };
+
+        arr.sort(std::ranges::less(), [](const std::unique_ptr<int>& p) {
+            return *p;
+        });
+
+        EXPECT_EQ(*arr[0], 1);
+        EXPECT_EQ(*arr[1], 2);
+    }
+
+    TEST_F(method_tests, sort__keeps_rotating) {
+        int_array arr = rotated;
+
+        arr.sort();
+        arr.rotate_left(3);
+
+        EXPECT_THAT(to_vector(arr), ::testing::ElementsAre(3, 4, 0, 1, 2));
+    }
+
+    TEST_F(method_tests, sort__requires_sortable) {
+        static_assert(
+            !sortable_by_default<circular_array<struct unordered, 2>>
+        );
+        static_assert(sortable_by_value<circular_array<struct unordered, 2>>);
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, stable_sort__keeps_equal_elements_in_order) {
+        // Logical order a, b, c, d, e, f, but the buffer starts at d, so a
+        // sort that ignored the rotation would put d before a.
+        circular_array<struct tagged, 6> arr{
+            tagged{1, 'd'},
+            tagged{0, 'e'},
+            tagged{1, 'f'},
+            tagged{1, 'a'},
+            tagged{0, 'b'},
+            tagged{0, 'c'}
+        };
+        arr.rotate_left(3);
+
+        arr.stable_sort(std::ranges::less(), &tagged::key);
+
+        EXPECT_THAT(
+            arr,
+            ::testing::ElementsAre(
+                tagged{0, 'b'},
+                tagged{0, 'c'},
+                tagged{0, 'e'},
+                tagged{1, 'a'},
+                tagged{1, 'd'},
+                tagged{1, 'f'}
+            )
+        );
+    }
+
+    TEST_F(method_tests, stable_sort__with_comparator) {
+        int_array arr = rotated;
+
+        arr.stable_sort(std::ranges::greater());
+
+        EXPECT_THAT(to_vector(arr), ::testing::ElementsAre(4, 3, 2, 1, 0));
+    }
+
+    // ── Iterator Tests ──────────────────────────────────────────────────────
+    TEST_F(iterator_tests, is_random_access_iterator) {
+        static_assert(std::random_access_iterator<int_array::iterator>);
+        static_assert(std::random_access_iterator<int_array::const_iterator>);
+        static_assert(
+            std::sized_sentinel_for<int_array::iterator, int_array::iterator>
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(iterator_tests, is_not_contiguous_iterator) {
+        static_assert(!std::contiguous_iterator<int_array::iterator>);
+
+        SUCCEED();
+    }
+
+    TEST_F(iterator_tests, is_writable_unless_const) {
+        static_assert(std::indirectly_writable<int_array::iterator, int>);
+        static_assert(
+            !std::indirectly_writable<int_array::const_iterator, int>
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(iterator_tests, is_trivially_copyable) {
+        static_assert(std::is_trivially_copyable_v<int_array::iterator>);
+
+        SUCCEED();
+    }
+
+    TEST_F(iterator_tests, default_iterators__compare_equal) {
+        static_assert(int_array::iterator() == int_array::iterator());
+
+        SUCCEED();
+    }
+
+    TEST_F(iterator_tests, converts_to_const_iterator) {
+        static_assert(
+            std::is_nothrow_convertible_v<
+                int_array::iterator,
+                int_array::const_iterator
+            >
+        );
+        static_assert(
+            !std::is_convertible_v<
+                int_array::const_iterator,
+                int_array::iterator
+            >
+        );
+
+        int_array arr = rotated;
+        const int_array::const_iterator it = arr.begin() + 2;
+
+        EXPECT_EQ(*it, 4);
+    }
+
+    TEST_F(iterator_tests, compares_with_const_iterator) {
+        int_array arr = values;
+
+        EXPECT_TRUE(arr.begin() == arr.cbegin());
+        EXPECT_TRUE(arr.cbegin() == arr.begin());
+        EXPECT_TRUE(arr.begin() < arr.cend());
+        EXPECT_EQ(arr.cend() - arr.begin(), 5);
+    }
+
+    TEST_F(iterator_tests, arithmetic) {
+        int_array arr = rotated;
+        int_array::iterator it = arr.begin();
+
+        EXPECT_EQ(*(it + 3), 0);
+        EXPECT_EQ(*(3 + it), 0);
+        EXPECT_EQ(it[4], 1);
+
+        it += 4;
+
+        EXPECT_EQ(*it, 1);
+        EXPECT_EQ(*(it - 1), 0);
+        EXPECT_EQ(it - arr.begin(), 4);
+
+        it -= 2;
+
+        EXPECT_EQ(*it, 4);
+        EXPECT_EQ(arr.end() - arr.begin(), 5);
+    }
+
+    TEST_F(iterator_tests, increment_decrement) {
+        int_array arr = rotated;
+        int_array::iterator it = arr.begin();
+
+        EXPECT_EQ(*it++, 2);
+        EXPECT_EQ(*it, 3);
+        EXPECT_EQ(*++it, 4);
+        EXPECT_EQ(*it--, 4);
+        EXPECT_EQ(*--it, 2);
+        EXPECT_EQ(&++it, &it);
+    }
+
+    TEST_F(iterator_tests, ordering) {
+        int_array arr = values;
+
+        EXPECT_TRUE(arr.begin() < arr.begin() + 1);
+        EXPECT_TRUE(arr.end() > arr.begin());
+        EXPECT_EQ(arr.begin() <=> arr.begin(), std::strong_ordering::equal);
+    }
+
+    TEST_F(iterator_tests, wraps_across_buffer_end) {
+        int_array arr = rotated;
+
+        // Element 2 is in the buffer's last slot, element 3 in its first.
+        EXPECT_EQ(&arr.begin()[3], &arr.begin()[2] - 4);
+        EXPECT_EQ(arr.begin().operator->(), &arr[0]);
+    }
+
+    TEST_F(iterator_tests, standard_algorithms) {
+        int_array arr = rotated;
+
+        std::ranges::reverse(arr);
+
+        EXPECT_THAT(to_vector(arr), ::testing::ElementsAre(1, 0, 4, 3, 2));
+        EXPECT_EQ(*std::ranges::find(arr, 4), 4);
+        EXPECT_EQ(std::ranges::find(arr, 4) - arr.begin(), 2);
+
+        std::ranges::sort(arr);
+
+        EXPECT_TRUE(std::ranges::binary_search(arr, 3));
+        EXPECT_EQ(*std::ranges::lower_bound(arr, 2), 2);
+    }
+} // namespace containers::circular_array_testing
