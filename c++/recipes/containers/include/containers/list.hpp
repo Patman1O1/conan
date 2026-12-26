@@ -1,5 +1,5 @@
-#ifndef CONTAINERS_FORWARD_LIST_HPP
-#define CONTAINERS_FORWARD_LIST_HPP
+#ifndef CONTAINERS_LIST_HPP
+#define CONTAINERS_LIST_HPP
 
 // ISO C Includes
 #include <cstddef>
@@ -10,14 +10,36 @@
 // Local Includes
 
 namespace containers {
-    // ── `class forward_list` Definition ─────────────────────────────────────
+    // ── `class list` Definition ─────────────────────────────────────────────
     template<typename T, typename Allocator = std::allocator<T>>
-    class forward_list {
+    class list {
     public:
-        using value_type = T;
+        // ── Type Aliases ────────────────────────────────────────────────────
 
-        using size_type = std::size_t;
+    private:
+        // ── Friends ─────────────────────────────────────────────────────────
+        
+
+        // ── Fields ──────────────────────────────────────────────────────────
+
+    public:
+        // ── Constructors ────────────────────────────────────────────────────
+
+        // ── Destructor ──────────────────────────────────────────────────────
+
+
+        // ── Operators ───────────────────────────────────────────────────────
+
+
+        // ── Methods ─────────────────────────────────────────────────────────
     };
+
+
+    // ── Deduction Guides ────────────────────────────────────────────────────
+
+
+    // ── Functions ───────────────────────────────────────────────────────────
+
 } // namespace containers
 
-#endif // #ifndef CONTAINERS_FORWARD_LIST_HPP
+#endif // #ifndef CONTAINERS_LIST_HPP
