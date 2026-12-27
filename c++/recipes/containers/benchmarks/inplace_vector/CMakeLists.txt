@@ -1,24 +1,26 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# Target: forward_list_benchmarks
-# Alias: containers::forward_list_benchmarks
+# Target: inplace_vector_benchmarks
+# Alias: containers::inplace_vector_benchmarks
 # Type: Executable
 # Dependencies: benchmark::benchmark_main,
 #               containers::headers
 # ─────────────────────────────────────────────────────────────────────────────
 # Target definition
-add_executable(forward_list_benchmarks)
+add_executable(inplace_vector_benchmarks)
 
 # Target alias
-add_executable(containers::forward_list_benchmarks ALIAS forward_list_benchmarks)
+add_executable(containers::inplace_vector_benchmarks
+    ALIAS inplace_vector_benchmarks
+)
 
 # Target sources
-target_sources(forward_list_benchmarks
+target_sources(inplace_vector_benchmarks
     PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/forward_list_benchmarks.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/inplace_vector_benchmarks.cpp
 )
 
 # Target dependencies
-target_link_libraries(forward_list_benchmarks
+target_link_libraries(inplace_vector_benchmarks
     PRIVATE
         benchmark::benchmark_main
         containers::headers
