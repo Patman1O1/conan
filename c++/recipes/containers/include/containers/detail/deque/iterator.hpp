@@ -28,6 +28,9 @@ namespace containers::detail::deque {
     // it stays valid when the map is moved or swapped into another deque. It
     // holds a position in the map, not one counted from the first element, so
     // it also stays valid when elements are removed at either end.
+    //
+    // It also keeps the address of its element, so it only has to look in the
+    // map when it moves to another block.
     template<typename T, typename Block, bool Const>
     class iterator {
     public:
@@ -60,44 +63,56 @@ namespace containers::detail::deque {
         // first one.
         std::size_t index;
 
+        // The slot at `index`, or null if its block doesn't exist, as can
+        // happen at the end.
+        pointer slot;
+
         // ── Constructors (Private) ──────────────────────────────────────────
         constexpr iterator(
             const Block* const map,
             const std::size_t index
-        ) noexcept : map(map), index(index) {}
+        ) noexcept : map(map), index(index), slot(nullptr) {
+            this->find_slot();
+        }
 
         // ── Methods (Private) ───────────────────────────────────────────────
-        // The slot at position `pos`, whose block must exist.
-        [[nodiscard]]
-        constexpr auto address(
-            const std::size_t pos
-        ) const noexcept -> pointer {
+        // Looks up `slot` in the map. The map always has a slot for the block
+        // at the end, even if it's null.
+        constexpr void find_slot() noexcept {
             constexpr std::size_t size = block_size<value_type>;
-            return std::to_address(this->map[pos / size]) + pos % size;
+            if (
+                this->map == nullptr ||
+                this->map[this->index / size] == nullptr
+            ) {
+                this->slot = nullptr;
+                return;
+            }
+            this->slot = std::to_address(this->map[this->index / size]) +
+                this->index % size;
         }
 
     public:
         // ── Constructors (Public) ───────────────────────────────────────────
         constexpr iterator() noexcept
-            : map(nullptr), index(0) {}
+            : map(nullptr), index(0), slot(nullptr) {}
 
         // An `iterator` converts to a `const_iterator`.
         template<bool OtherConst>
         requires (Const && !OtherConst)
         constexpr iterator(
             const iterator<T, Block, OtherConst>& other
-        ) noexcept : map(other.map), index(other.index) {}
+        ) noexcept : map(other.map), index(other.index), slot(other.slot) {}
 
         // ── Operators ───────────────────────────────────────────────────────
         // Only an iterator to an element may be dereferenced.
         [[nodiscard]]
         constexpr auto operator*() const noexcept -> reference {
-            return *this->address(this->index);
+            return *this->slot;
         }
 
         [[nodiscard]]
         constexpr auto operator->() const noexcept -> pointer {
-            return this->address(this->index);
+            return this->slot;
         }
 
         [[nodiscard]]
@@ -109,35 +124,48 @@ namespace containers::detail::deque {
 
         constexpr auto operator++() noexcept -> iterator& {
             ++this->index;
+            if (this->index % block_size<value_type> == 0) {
+                this->find_slot();
+            } else {
+                ++this->slot;
+            }
             return *this;
         }
 
         constexpr auto operator++(int) noexcept -> iterator {
             iterator tmp = *this;
-            ++this->index;
+            ++*this;
             return tmp;
         }
 
         constexpr auto operator--() noexcept -> iterator& {
-            --this->index;
+            if (this->index % block_size<value_type> == 0) {
+                --this->index;
+                this->find_slot();
+            } else {
+                --this->index;
+                --this->slot;
+            }
             return *this;
         }
 
         constexpr auto operator--(int) noexcept -> iterator {
             iterator tmp = *this;
-            --this->index;
+            --*this;
             return tmp;
         }
 
         constexpr auto operator+=(const difference_type n) noexcept
             -> iterator& {
             this->index += static_cast<std::size_t>(n);
+            this->find_slot();
             return *this;
         }
 
         constexpr auto operator-=(const difference_type n) noexcept
             -> iterator& {
             this->index -= static_cast<std::size_t>(n);
+            this->find_slot();
             return *this;
         }
 

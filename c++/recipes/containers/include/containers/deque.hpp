@@ -107,7 +107,9 @@ namespace containers {
         [[no_unique_address]]
         allocator_type alloc;
 
-        // Null when `map_size` is 0. Slots without a block are null.
+        // Null when `map_size` is 0. Slots without a block are null. One more
+        // slot follows the `map_size` ones and is always null, so that an
+        // iterator can look up the block at `end()` even when it's past them.
         map_pointer map;
 
         size_type map_size;
@@ -169,14 +171,92 @@ namespace containers {
             );
         }
 
+        // The number of slots from position `pos` to the end of its block.
+        [[nodiscard]]
+        static constexpr auto left_in_block(
+            const size_type pos
+        ) noexcept -> size_type {
+            return block_size - pos % block_size;
+        }
+
+        // Calls `f(first, last)` for each run of adjacent slots that
+        // positions `first` to `last` are made of, in order.
+        template<typename F>
+        constexpr void for_each_run(
+            size_type first,
+            const size_type last,
+            F&& f
+        ) const {
+            while (first != last) {
+                const size_type n =
+                    std::min(last - first, left_in_block(first));
+                value_type* const p = this->address(first);
+                f(p, p + n);
+                first += n;
+            }
+        }
+
+        // Moves the elements at positions `first` to `last` to `dest`, which
+        // must be before them. Like `std::move`, but a run of adjacent slots
+        // at a time.
+        constexpr void shift_left(
+            size_type first,
+            const size_type last,
+            size_type dest
+        ) {
+            while (first != last) {
+                const size_type n = std::min(
+                    {last - first, left_in_block(first), left_in_block(dest)}
+                );
+                value_type* const p = this->address(first);
+                std::move(p, p + n, this->address(dest));
+                first += n;
+                dest += n;
+            }
+        }
+
+        // Moves the elements at positions `first` to `last` so that they end
+        // at `dest_last`, which must be after them. Like
+        // `std::move_backward`, but a run of adjacent slots at a time.
+        constexpr void shift_right(
+            const size_type first,
+            size_type last,
+            size_type dest_last
+        ) {
+            while (first != last) {
+                // The number of slots from the start of the block up to and
+                // including the one before `pos`.
+                const auto before = [](const size_type pos) {
+                    return (pos - 1) % block_size + 1;
+                };
+                const size_type n = std::min(
+                    {last - first, before(last), before(dest_last)}
+                );
+                value_type* const p = this->address(last - n);
+                std::move_backward(
+                    p,
+                    p + n,
+                    this->address(dest_last - n) + n
+                );
+                last -= n;
+                dest_last -= n;
+            }
+        }
+
         // Destroys the elements at positions `first` to `last`.
         constexpr void destroy(
-            size_type first,
+            const size_type first,
             const size_type last
         ) noexcept {
-            for (; first != last; ++first) {
-                alloc_traits::destroy(this->alloc, this->address(first));
-            }
+            this->for_each_run(
+                first,
+                last,
+                [&](value_type* p, value_type* const p_end) {
+                    for (; p != p_end; ++p) {
+                        alloc_traits::destroy(this->alloc, p);
+                    }
+                }
+            );
         }
 
         // Frees the block in slot `slot`, if there is one.
@@ -215,9 +295,13 @@ namespace containers {
         // Frees the map, which must have no blocks left.
         constexpr void free_map() noexcept {
             if (this->map != nullptr) {
-                std::destroy_n(this->slots(), this->map_size);
+                std::destroy_n(this->slots(), this->map_size + 1);
                 map_allocator map_alloc(this->alloc);
-                map_traits::deallocate(map_alloc, this->map, this->map_size);
+                map_traits::deallocate(
+                    map_alloc,
+                    this->map,
+                    this->map_size + 1
+                );
             }
         }
 
@@ -253,9 +337,9 @@ namespace containers {
         ) {
             map_allocator map_alloc(this->alloc);
             const map_pointer new_map =
-                map_traits::allocate(map_alloc, new_size);
+                map_traits::allocate(map_alloc, new_size + 1);
             pointer* const p = std::to_address(new_map);
-            for (size_type slot = 0; slot < new_size; ++slot) {
+            for (size_type slot = 0; slot <= new_size; ++slot) {
                 std::construct_at(p + slot, nullptr);
             }
 
@@ -392,9 +476,15 @@ namespace containers {
         ) {
             size_type pos = first;
             try {
-                for (; pos != first + n; ++pos) {
-                    make(this->address(pos));
-                }
+                this->for_each_run(
+                    first,
+                    first + n,
+                    [&](value_type* p, value_type* const p_end) {
+                        for (; p != p_end; ++p, ++pos) {
+                            make(p);
+                        }
+                    }
+                );
             } catch (...) {
                 this->destroy(first, pos);
                 throw;
@@ -517,30 +607,90 @@ namespace containers {
             return i < this->sz - i;
         }
 
-        // Inserts elements before index `i`. Adds them at the nearer end, by
-        // calling `prepend()` or `append()`, then rotates them into place.
+        // Moves the elements of `added` in before index `i`, which must not be
+        // at either end. If allocating throws, the elements are unchanged.
+        constexpr void splice(const size_type i, deque& added) {
+            const size_type n = added.sz;
+            const auto from = [](deque& deq, const size_type index) {
+                return std::make_move_iterator(deq.iterator_at(index));
+            };
+
+            if (this->is_near_front(i)) {
+                // Make every block now, so that iterators stay valid.
+                this->make_room_front(n);
+                const size_type old_start = this->start;
+                if (n <= i) {
+                    this->prepend_from(from(*this, 0), from(*this, n));
+                    this->shift_left(old_start + n, old_start + i, old_start);
+                    std::move(
+                        added.begin(),
+                        added.end(),
+                        this->iterator_at(i)
+                    );
+                } else {
+                    // Some of the added elements go before the old start.
+                    const iterator old_begin = this->begin();
+                    this->prepend_from(from(added, 0), from(added, n - i));
+                    this->prepend_from(
+                        std::make_move_iterator(old_begin),
+                        std::make_move_iterator(
+                            old_begin + static_cast<difference_type>(i)
+                        )
+                    );
+                    std::move(
+                        added.iterator_at(n - i),
+                        added.end(),
+                        old_begin
+                    );
+                }
+                return;
+            }
+
+            this->make_room_back(n);
+            const size_type old_sz = this->sz;
+            const size_type old_end = this->start + old_sz;
+            const size_type after = old_sz - i;
+            if (n <= after) {
+                this->append_from(
+                    from(*this, old_sz - n),
+                    from(*this, old_sz)
+                );
+                this->shift_right(this->start + i, old_end - n, old_end);
+                std::move(added.begin(), added.end(), this->iterator_at(i));
+            } else {
+                // Some of the added elements go after the old end.
+                this->append_from(from(added, after), from(added, n));
+                this->append_from(from(*this, i), from(*this, old_sz));
+                std::move(
+                    added.begin(),
+                    added.iterator_at(after),
+                    this->iterator_at(i)
+                );
+            }
+        }
+
+        // Inserts elements before index `i`. `prepend(deq)` and `append(deq)`
+        // must add them to either end of `deq`; only one is called, once.
+        //
+        // In the middle, the elements are made in a deque of their own first,
+        // so a failure to make them has no effect, and they may be copies of
+        // an element that has to move.
         template<typename Prepend, typename Append>
         constexpr auto insert_with(
             const size_type i,
             Prepend&& prepend,
             Append&& append
         ) -> iterator {
-            const size_type old_sz = this->sz;
-            if (this->is_near_front(i)) {
-                prepend();
-                const size_type added = this->sz - old_sz;
-                std::rotate(
-                    this->begin(),
-                    this->iterator_at(added),
-                    this->iterator_at(added + i)
-                );
+            if (i == this->sz) {
+                append(*this);
+            } else if (i == 0) {
+                prepend(*this);
             } else {
-                append();
-                std::rotate(
-                    this->iterator_at(i),
-                    this->iterator_at(old_sz),
-                    this->end()
-                );
+                deque added(this->alloc);
+                append(added);
+                if (!added.empty()) {
+                    this->splice(i, added);
+                }
             }
             return this->iterator_at(i);
         }
@@ -554,8 +704,8 @@ namespace containers {
         ) -> iterator {
             return this->insert_with(
                 i,
-                [&] { this->prepend_from(std::move(first), last); },
-                [&] { this->append_from(std::move(first), last); }
+                [&](deque& deq) { deq.prepend_from(std::move(first), last); },
+                [&](deque& deq) { deq.append_from(std::move(first), last); }
             );
         }
 
@@ -764,7 +914,13 @@ namespace containers {
         // ── Methods ─────────────────────────────────────────────────────────
         // `value` may be an element of this deque.
         constexpr void assign(const size_type n, const value_type& value) {
-            std::fill_n(this->begin(), std::min(n, this->sz), value);
+            this->for_each_run(
+                this->start,
+                this->start + std::min(n, this->sz),
+                [&](value_type* const p, value_type* const p_end) {
+                    std::fill(p, p_end, value);
+                }
+            );
             this->resize(n, value);
         }
 
@@ -962,13 +1118,14 @@ namespace containers {
             const size_type n,
             const value_type& value
         ) -> iterator {
-            const auto make = [&](value_type* const p) {
-                this->construct(p, value);
+            this->check_room(n);
+            const auto make_in = [&value](deque& deq) {
+                return [&](value_type* const p) { deq.construct(p, value); };
             };
             return this->insert_with(
                 static_cast<size_type>(position - this->cbegin()),
-                [&] { this->prepend_with(n, make); },
-                [&] { this->append_with(n, make); }
+                [&](deque& deq) { deq.prepend_with(n, make_in(deq)); },
+                [&](deque& deq) { deq.append_with(n, make_in(deq)); }
             );
         }
 
@@ -1016,22 +1173,21 @@ namespace containers {
             if (this->is_near_front(i)) {
                 this->emplace_front(std::forward<Args>(args)...);
                 if (i != 0) {
-                    const iterator first = this->begin();
-                    value_type made(std::move(*first));
-                    std::move(first + 1, this->iterator_at(i + 1), first);
+                    value_type made(std::move(this->front()));
+                    this->shift_left(
+                        this->start + 1,
+                        this->start + i + 1,
+                        this->start
+                    );
                     (*this)[i] = std::move(made);
                 }
             } else {
                 const bool at_end = i == this->sz;
                 this->emplace_back(std::forward<Args>(args)...);
                 if (!at_end) {
-                    const iterator last = this->end() - 1;
-                    value_type made(std::move(*last));
-                    std::move_backward(
-                        this->iterator_at(i),
-                        last,
-                        this->end()
-                    );
+                    const size_type end = this->start + this->sz;
+                    value_type made(std::move(this->back()));
+                    this->shift_right(this->start + i, end - 1, end);
                     (*this)[i] = std::move(made);
                 }
             }
@@ -1136,13 +1292,13 @@ namespace containers {
                 return this->iterator_at(i);
             }
 
-            const iterator gap = this->iterator_at(i);
-            const iterator gap_end = this->iterator_at(i + count);
+            const size_type gap = this->start + i;
+            const size_type gap_end = gap + count;
             if (i < this->sz - count - i) {
-                std::move_backward(this->begin(), gap, gap_end);
+                this->shift_right(this->start, gap, gap_end);
                 this->drop_front(count);
             } else {
-                std::move(gap_end, this->end(), gap);
+                this->shift_left(gap_end, this->start + this->sz, gap);
                 this->drop_back(count);
             }
             return this->iterator_at(i);

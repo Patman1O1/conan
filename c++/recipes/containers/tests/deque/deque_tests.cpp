@@ -1592,8 +1592,8 @@ namespace containers::deque_testing {
 
         deq.shrink_to_fit();
 
-        // One block, and a map of one slot.
-        EXPECT_EQ(stats.live, static_cast<std::ptrdiff_t>(block + 1));
+        // One block, and a map of one slot and its end.
+        EXPECT_EQ(stats.live, static_cast<std::ptrdiff_t>(block + 2));
         EXPECT_THAT(deq, ElementsAre(1, 1, 1));
         EXPECT_EQ(&deq.front(), first);
 
@@ -1690,6 +1690,50 @@ namespace containers::deque_testing {
         deq.erase(deq.end() - 13, deq.end() - 10);
         EXPECT_EQ(&deq.front(), first);
         EXPECT_TRUE(std::ranges::equal(deq, std::views::iota(0, 100)));
+    }
+
+    TEST_F(method_tests, insert_many__every_layout) {
+        // Fewer and more elements than there are on either side.
+        for_each_layout<std::string>([](const auto& make, std::size_t n) {
+            const string_deque original = make();
+            for (const std::size_t count : {1uz, 5uz, 16uz, 40uz}) {
+                std::vector<std::string> added;
+                for (std::size_t i = 0; i < count; ++i) {
+                    added.push_back("+" + std::to_string(i));
+                }
+                for (std::size_t i = 0; i <= n; ++i) {
+                    const auto pos = static_cast<std::ptrdiff_t>(i);
+                    string_deque deq = make();
+                    std::vector<std::string> expected(
+                        original.begin(),
+                        original.end()
+                    );
+
+                    const auto it = deq.insert_range(deq.begin() + pos, added);
+                    expected.insert(
+                        expected.begin() + pos,
+                        added.begin(),
+                        added.end()
+                    );
+
+                    EXPECT_THAT(deq, ElementsAreArray(expected));
+                    EXPECT_EQ(it - deq.begin(), pos);
+                }
+            }
+        });
+    }
+
+    TEST_F(method_tests, end__at_the_edge_of_a_block) {
+        // The last block is full, so `end()` is in one that doesn't exist.
+        int_deque deq(std::from_range, std::views::iota(0uz, 8 * block));
+        deq.shrink_to_fit();
+        int_deque::iterator it = deq.end();
+
+        EXPECT_EQ(*--it, static_cast<int>(8 * block) - 1);
+        EXPECT_EQ(++it, deq.end());
+        EXPECT_EQ(*(it - 1), static_cast<int>(8 * block) - 1);
+        EXPECT_EQ(deq.end()[-1], static_cast<int>(8 * block) - 1);
+        EXPECT_EQ(*deq.rbegin(), static_cast<int>(8 * block) - 1);
     }
 
     // Compares a long run of random changes with the same ones made to a
@@ -2116,6 +2160,13 @@ namespace containers::deque_testing {
             });
             check([&](throwing_deque& deq) { deq.assign_range(values); });
             check([&](throwing_deque& deq) { deq.assign(4, values[0]); });
+            check([&](throwing_deque& deq) {
+                const auto size = std::ssize(deq);
+                deq.insert_range(deq.begin() + size / 4, values);
+                deq.insert_range(deq.end() - size / 4, values);
+                deq.insert(deq.begin() + size / 2, values[0]);
+                deq.erase(deq.begin() + size / 2);
+            });
             check([](throwing_deque& deq) {
                 if (!deq.empty()) {
                     deq.erase(deq.begin());
@@ -2162,6 +2213,12 @@ namespace containers::deque_testing {
         check([&](failing_deque& deq) { deq.prepend_range(values); });
         check([&](failing_deque& deq) { deq.resize(values.size()); });
         check([&](failing_deque& deq) {
+            deq.insert_range(deq.begin() + 1, values);
+        });
+        check([&](failing_deque& deq) {
+            deq.insert_range(deq.begin() + 2, values);
+        });
+        check([&](failing_deque& deq) {
             for (std::size_t i = 0; i < 3 * block; ++i) {
                 try {
                     deq.push_front(0);
@@ -2175,6 +2232,31 @@ namespace containers::deque_testing {
             auto input = input_of("7 8 9");
             deq.prepend_range(std::views::istream<int>(input));
         });
+    }
+
+    TEST_F(exception_tests, insert_middle__making_elements_throws) {
+        // Making the new elements fails before any old one moves.
+        throwing::countdown = -1;
+        const std::vector<struct throwing> values{7, 8, 9};
+        for (std::ptrdiff_t pos = 1; pos <= 3; ++pos) {
+            deque<struct throwing> deq{1, 2, 3, 4};
+            const int live = throwing::live;
+
+            throwing::countdown = 3;
+            EXPECT_THROW(
+                deq.insert_range(deq.begin() + pos, values),
+                std::runtime_error
+            );
+            throwing::countdown = 3;
+            EXPECT_THROW(
+                deq.insert(deq.begin() + pos, 3, values[0]),
+                std::runtime_error
+            );
+            throwing::countdown = -1;
+
+            EXPECT_THAT(deq, ElementsAre(1, 2, 3, 4));
+            EXPECT_EQ(throwing::live, live);
+        }
     }
 
     TEST_F(exception_tests, length_error__count_overflows) {
