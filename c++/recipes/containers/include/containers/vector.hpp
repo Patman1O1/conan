@@ -304,6 +304,54 @@ namespace containers {
             this->cap = new_cap;
         }
 
+        // Fills a vector with no buffer from `[first, last)`. Never assigns
+        // to an element, so they don't have to be assignable.
+        template<typename It, typename Sent>
+        constexpr void initialize_from(It first, const Sent last) {
+            if constexpr (std::forward_iterator<It>) {
+                const auto n = static_cast<size_type>(
+                    std::ranges::distance(first, last)
+                );
+                this->initialize_with(n, [&](value_type* const p) {
+                    this->construct(p, *first);
+                    ++first;
+                });
+            } else {
+                this->append_from(std::move(first), last);
+            }
+        }
+
+        // Adds the elements of `[first, last)` at the end, without assigning
+        // to any element. If anything throws, the elements are unchanged.
+        template<typename It, typename Sent>
+        constexpr void append_from(It first, const Sent last) {
+            if constexpr (std::forward_iterator<It>) {
+                const auto n = static_cast<size_type>(
+                    std::ranges::distance(first, last)
+                );
+                this->resize_with(this->sz + n, [&](value_type* const p) {
+                    this->construct(p, *first);
+                    ++first;
+                });
+            } else {
+                // The length isn't known, so append one at a time. If one
+                // throws, remove the appended ones.
+                const size_type old_sz = this->sz;
+                try {
+                    for (; first != last; ++first) {
+                        this->emplace_back(*first);
+                    }
+                } catch (...) {
+                    this->destroy(
+                        this->raw() + old_sz,
+                        this->raw() + this->sz
+                    );
+                    this->sz = old_sz;
+                    throw;
+                }
+            }
+        }
+
         // Inserts the elements of `[first, last)` before element `pos`.
         template<typename It, typename Sent>
         constexpr void insert_from(
@@ -345,21 +393,9 @@ namespace containers {
                     this->end()
                 );
             } else {
-                // The length isn't known, so append one at a time, then
-                // rotate into place. If one throws, remove the appended ones.
+                // The length isn't known, so append, then rotate into place.
                 const size_type old_sz = this->sz;
-                try {
-                    for (; first != last; ++first) {
-                        this->emplace_back(*first);
-                    }
-                } catch (...) {
-                    this->destroy(
-                        this->raw() + old_sz,
-                        this->raw() + this->sz
-                    );
-                    this->sz = old_sz;
-                    throw;
-                }
+                this->append_from(std::move(first), last);
                 std::rotate(
                     this->begin() + pos,
                     this->begin() + old_sz,
@@ -500,7 +536,7 @@ namespace containers {
             InputIt last,
             const allocator_type& alloc = allocator_type()
         ) : vector(alloc) {
-            this->assign_from(std::move(first), std::move(last));
+            this->initialize_from(std::move(first), std::move(last));
         }
 
         template<detail::vector::container_compatible_range<T> R>
@@ -517,7 +553,7 @@ namespace containers {
                     static_cast<size_type>(std::ranges::size(range))
                 );
             }
-            this->assign_from(
+            this->initialize_from(
                 std::ranges::begin(range),
                 std::ranges::end(range)
             );
@@ -527,7 +563,7 @@ namespace containers {
             const std::initializer_list<value_type> values,
             const allocator_type& alloc = allocator_type()
         ) : vector(alloc) {
-            this->assign_from(values.begin(), values.end());
+            this->initialize_from(values.begin(), values.end());
         }
 
         constexpr vector(const vector& other)
@@ -542,7 +578,7 @@ namespace containers {
             const vector& other,
             const std::type_identity_t<allocator_type>& alloc
         ) : vector(alloc) {
-            this->assign_from(other.begin(), other.end());
+            this->initialize_from(other.begin(), other.end());
         }
 
         constexpr vector(vector&& other) noexcept
@@ -563,7 +599,7 @@ namespace containers {
             ) {
                 this->steal(other);
             } else {
-                this->assign_from(
+                this->initialize_from(
                     std::make_move_iterator(other.begin()),
                     std::make_move_iterator(other.end())
                 );
@@ -1005,8 +1041,7 @@ namespace containers {
 
         template<detail::vector::container_compatible_range<T> R>
         constexpr void append_range(R&& range) {
-            this->insert_from(
-                this->sz,
+            this->append_from(
                 std::ranges::begin(range),
                 std::ranges::end(range)
             );
