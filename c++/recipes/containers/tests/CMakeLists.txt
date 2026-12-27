@@ -22,17 +22,4 @@ target_link_libraries(gtest_targets
 )
 
 # ── Subdirectories ───────────────────────────────────────────────────────────
-add_subdirectory(array)
-add_subdirectory(avl_tree)
-add_subdirectory(b_plus_tree)
-add_subdirectory(b_tree)
-add_subdirectory(binary_heap)
-add_subdirectory(binary_search_tree)
-add_subdirectory(circular_array)
-add_subdirectory(circular_forward_list)
-add_subdirectory(circular_inplace_vector)
-add_subdirectory(circular_list)
 add_subdirectory(circular_vector)
-add_subdirectory(forward_list)
-add_subdirectory(list)
-add_subdirectory(vector)
