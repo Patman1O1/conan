@@ -22,11 +22,10 @@
 #include <gtest/gtest.h>
 
 // Local Includes
-#include <containers/forward_list.hpp>
+#include <containers/list.hpp>
 
-namespace containers::forward_list_testing {
+namespace containers::list_testing {
     // ── Using Declarations ──────────────────────────────────────────────────
-    using containers::forward_list;
 
     namespace {
         // ── Test Fixtures ───────────────────────────────────────────────────
@@ -39,5 +38,5 @@ namespace containers::forward_list_testing {
         class destructor_tests : public ::testing::Test {};
 
         class operator_tests : public ::testing::Test {};
-    }
-}
+    } // namespace
+} // namespace containers::list_testing
