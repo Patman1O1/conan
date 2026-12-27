@@ -246,6 +246,20 @@ namespace containers::vector_testing {
             int value;
         };
 
+        // ── `struct unassignable` Definition ────────────────────────────────
+        // Can be copied, but not assigned to.
+        struct unassignable {
+            // ── Fields ──────────────────────────────────────────────────────
+            const int value;
+
+            // ── Operators ───────────────────────────────────────────────────
+            [[nodiscard]]
+            friend constexpr auto operator==(
+                const struct unassignable&,
+                const struct unassignable&
+            ) noexcept -> bool = default;
+        };
+
         // ── `struct tree` Definition ────────────────────────────────────────
         // Holds a vector of itself while still incomplete, as `std::vector`
         // allows.
@@ -503,6 +517,46 @@ namespace containers::vector_testing {
         EXPECT_NE(dst_vec.data(), src_vec.data());
         EXPECT_EQ(src_vec.size(), 2u);
         EXPECT_EQ(dst_vec.get_allocator().id, 2);
+    }
+
+    TEST_F(constructor_tests, never_assign_elements) {
+        using allocator = struct test_allocator<struct unassignable, false>;
+        using unassignable_vector = vector<struct unassignable, allocator>;
+        struct allocation_stats stats;
+        const allocator alloc(&stats, 1);
+        const std::list<int> values{1, 2};
+        auto input = input_of("1 2");
+        const auto to_element = std::views::transform([](const int x) {
+            return unassignable{x};
+        });
+
+        const unassignable_vector from_list({{1}, {2}}, alloc);
+        const unassignable_vector from_iterators(
+            from_list.begin(),
+            from_list.end(),
+            alloc
+        );
+        const unassignable_vector from_range(
+            std::from_range,
+            values | to_element,
+            alloc
+        );
+        const unassignable_vector from_input(
+            std::from_range,
+            std::views::istream<int>(input) | to_element,
+            alloc
+        );
+        unassignable_vector copy(from_list);
+        const unassignable_vector moved(
+            std::move(copy),
+            allocator(&stats, 2)
+        );
+
+        EXPECT_THAT(from_list, ElementsAre(unassignable{1}, unassignable{2}));
+        EXPECT_EQ(from_iterators, from_list);
+        EXPECT_EQ(from_range, from_list);
+        EXPECT_EQ(from_input, from_list);
+        EXPECT_EQ(moved, from_list);
     }
 
     TEST_F(constructor_tests, deduction_guides) {
@@ -1035,6 +1089,19 @@ namespace containers::vector_testing {
         vec.append_range(std::views::iota(4, 6));
 
         EXPECT_THAT(vec, ElementsAre(1, 2, 3, 4, 5));
+    }
+
+    TEST_F(method_tests, append_range__never_assigns_elements) {
+        vector<struct unassignable> vec{{1}};
+        vec.reserve(3);
+        const std::list<struct unassignable> values{{2}, {3}};
+
+        vec.append_range(values);
+        vec.append_range(values);
+
+        EXPECT_EQ(vec.size(), 5u);
+        EXPECT_EQ(vec[2].value, 3);
+        EXPECT_EQ(vec[4].value, 3);
     }
 
     TEST_F(method_tests, pop_back__removes_last) {
