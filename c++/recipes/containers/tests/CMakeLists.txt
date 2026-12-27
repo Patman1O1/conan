@@ -22,4 +22,4 @@ target_link_libraries(gtest_targets
 )
 
 # ── Subdirectories ───────────────────────────────────────────────────────────
-add_subdirectory(forward_list)
+add_subdirectory(list)
