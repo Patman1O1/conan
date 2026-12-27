@@ -744,7 +744,7 @@ namespace containers::intrusive_circular_forward_list_testing {
         // The argument is itself disposed of, but must last until the end.
         EXPECT_EQ(list.remove_and_dispose(list.front(), disposer), 1u);
         EXPECT_EQ(
-            list.remove_if_and_dispose(
+            list.remove_and_dispose_if(
                 [](const struct item& x) { return x.value == 4; },
                 disposer
             ),
@@ -773,7 +773,7 @@ namespace containers::intrusive_circular_forward_list_testing {
             disposed.push_back(element->value);
         };
 
-        list.remove_if_and_dispose(
+        list.remove_and_dispose_if(
             [](const struct item& x) { return x.value % 2 == 0; },
             disposer
         );
@@ -830,7 +830,7 @@ namespace containers::intrusive_circular_forward_list_testing {
         std::vector<int> disposed;
 
         EXPECT_THROW(
-            list.remove_if_and_dispose(
+            list.remove_and_dispose_if(
                 [](const struct item& x) {
                     if (x.value == 3) {
                         throw std::runtime_error("item 3");

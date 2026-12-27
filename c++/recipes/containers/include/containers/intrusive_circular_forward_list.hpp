@@ -775,7 +775,7 @@ namespace containers {
             const_reference value,
             Disposer disposer
         ) -> size_type {
-            return this->remove_if_and_dispose(
+            return this->remove_and_dispose_if(
                 [&](const_reference element) -> bool {
                     return element == value;
                 },
@@ -787,14 +787,14 @@ namespace containers {
         // many. If `pred` throws, those it already picked are still removed.
         template<typename Predicate>
         constexpr auto remove_if(Predicate pred) -> size_type {
-            return this->remove_if_and_dispose(
+            return this->remove_and_dispose_if(
                 std::move(pred),
                 null_disposer()
             );
         }
 
         template<typename Predicate, typename Disposer>
-        constexpr auto remove_if_and_dispose(
+        constexpr auto remove_and_dispose_if(
             Predicate pred,
             Disposer disposer
         ) -> size_type {
