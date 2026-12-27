@@ -31,28 +31,28 @@ gtest_discover_tests(list_tests
 )
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Target: node_base_tests
+# Target: list_node_base_tests
 # Alias: containers::list::node_base_tests
 # Type: Executable
 # Dependencies: containers::gtest_targets,
 #               containers::header
 # ─────────────────────────────────────────────────────────────────────────────
 # Target definition
-add_executable(node_base_tests)
+add_executable(list_node_base_tests)
 
 # Target alias
 add_executable(containers::list::node_base_tests
-        ALIAS node_base_tests
+        ALIAS list_node_base_tests
 )
 
 # Target sources
-target_sources(node_base_tests
+target_sources(list_node_base_tests
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/node_base_tests.cpp
 )
 
 # Target dependencies
-target_link_libraries(node_base_tests
+target_link_libraries(list_node_base_tests
     PRIVATE
         containers::gtest_targets
         containers::headers
@@ -60,31 +60,31 @@ target_link_libraries(node_base_tests
 
 # Register every Google Test case with CTest. Discovery runs when the tests
 # run, in the same environment, so shared libraries from Conan are found.
-gtest_discover_tests(node_base_tests
+gtest_discover_tests(list_node_base_tests
         DISCOVERY_MODE PRE_TEST
 )
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Target: node_tests
+# Target: list_node_tests
 # Alias: containers::list::node_tests
 # Type: Executable
 # Dependencies: containers::gtest_targets,
 #               containers::header
 # ─────────────────────────────────────────────────────────────────────────────
 # Target definition
-add_executable(node_tests)
+add_executable(list_node_tests)
 
 # Target alias
-add_executable(containers::list::node_tests ALIAS node_tests)
+add_executable(containers::list::node_tests ALIAS list_node_tests)
 
 # Target sources
-target_sources(node_tests
+target_sources(list_node_tests
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/node_tests.cpp
 )
 
 # Target dependencies
-target_link_libraries(node_tests
+target_link_libraries(list_node_tests
     PRIVATE
         containers::gtest_targets
         containers::headers
@@ -92,33 +92,33 @@ target_link_libraries(node_tests
 
 # Register every Google Test case with CTest. Discovery runs when the tests
 # run, in the same environment, so shared libraries from Conan are found.
-gtest_discover_tests(node_tests
+gtest_discover_tests(list_node_tests
     DISCOVERY_MODE PRE_TEST
 )
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Target: node_handle_tests
+# Target: list_node_handle_tests
 # Alias: containers::list::node_handle_tests
 # Type: Executable
 # Dependencies: containers::gtest_targets,
 #               containers::header
 # ─────────────────────────────────────────────────────────────────────────────
 # Target definition
-add_executable(node_handle_tests)
+add_executable(list_node_handle_tests)
 
 # Target alias
 add_executable(containers::list::node_handle_tests
-    ALIAS node_handle_tests
+    ALIAS list_node_handle_tests
 )
 
 # Target sources
-target_sources(node_handle_tests
+target_sources(list_node_handle_tests
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/node_handle_tests.cpp
 )
 
 # Target dependencies
-target_link_libraries(node_handle_tests
+target_link_libraries(list_node_handle_tests
     PRIVATE
         containers::gtest_targets
         containers::headers
@@ -126,31 +126,31 @@ target_link_libraries(node_handle_tests
 
 # Register every Google Test case with CTest. Discovery runs when the tests
 # run, in the same environment, so shared libraries from Conan are found.
-gtest_discover_tests(node_handle_tests
+gtest_discover_tests(list_node_handle_tests
     DISCOVERY_MODE PRE_TEST
 )
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Target: iterator_tests
+# Target: list_iterator_tests
 # Alias: containers::list::iterator_tests
 # Type: Executable
 # Dependencies: containers::gtest_targets,
 #               containers::header
 # ─────────────────────────────────────────────────────────────────────────────
 # Target definition
-add_executable(iterator_tests)
+add_executable(list_iterator_tests)
 
 # Target alias
-add_executable(containers::list::iterator_tests ALIAS iterator_tests)
+add_executable(containers::list::iterator_tests ALIAS list_iterator_tests)
 
 # Target sources
-target_sources(iterator_tests
+target_sources(list_iterator_tests
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/iterator_tests.cpp
 )
 
 # Target dependencies
-target_link_libraries(iterator_tests
+target_link_libraries(list_iterator_tests
     PRIVATE
         containers::gtest_targets
         containers::headers
@@ -158,33 +158,33 @@ target_link_libraries(iterator_tests
 
 # Register every Google Test case with CTest. Discovery runs when the tests
 # run, in the same environment, so shared libraries from Conan are found.
-gtest_discover_tests(iterator_tests
+gtest_discover_tests(list_iterator_tests
     DISCOVERY_MODE PRE_TEST
 )
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Target: const_iterator_tests
+# Target: list_const_iterator_tests
 # Alias: containers::list::const_iterator_tests
 # Type: Executable
 # Dependencies: containers::gtest_targets,
 #               containers::header
 # ─────────────────────────────────────────────────────────────────────────────
 # Target definition
-add_executable(const_iterator_tests)
+add_executable(list_const_iterator_tests)
 
 # Target alias
 add_executable(containers::list::const_iterator_tests
-    ALIAS const_iterator_tests
+    ALIAS list_const_iterator_tests
 )
 
 # Target sources
-target_sources(const_iterator_tests
+target_sources(list_const_iterator_tests
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/const_iterator_tests.cpp
 )
 
 # Target dependencies
-target_link_libraries(const_iterator_tests
+target_link_libraries(list_const_iterator_tests
     PRIVATE
         containers::gtest_targets
         containers::headers
@@ -192,6 +192,6 @@ target_link_libraries(const_iterator_tests
 
 # Register every Google Test case with CTest. Discovery runs when the tests
 # run, in the same environment, so shared libraries from Conan are found.
-gtest_discover_tests(const_iterator_tests
+gtest_discover_tests(list_const_iterator_tests
     DISCOVERY_MODE PRE_TEST
 )
