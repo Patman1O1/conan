@@ -11,6 +11,7 @@
 #include <limits>
 #include <list>
 #include <memory>
+#include <mutex>
 #include <ranges>
 #include <sstream>
 #include <stdexcept>
@@ -355,6 +356,14 @@ namespace containers::vector_testing {
 
         EXPECT_THAT(vec, ElementsAre(0, 0, 0, 0));
         EXPECT_EQ(vec.capacity(), 4u);
+    }
+
+    TEST_F(constructor_tests, count_constructor__immovable_elements) {
+        const vector<std::mutex> vec(3);
+
+        EXPECT_EQ(vec.size(), 3u);
+        EXPECT_EQ(vec.capacity(), 3u);
+        EXPECT_TRUE(vector<std::mutex>(0).empty());
     }
 
     TEST_F(constructor_tests, count_constructor__is_explicit) {
@@ -1378,6 +1387,35 @@ namespace containers::vector_testing {
         );
         EXPECT_THROW(vec.resize(vec.max_size() + 1), std::length_error);
         EXPECT_THAT(vec, ElementsAre(1));
+    }
+
+    TEST_F(exception_tests, length_error__count_overflows) {
+        // The new size would overflow, not just be too large.
+        int_vector vec{1, 2, 3};
+        const std::size_t huge = std::numeric_limits<std::size_t>::max() - 1;
+
+        EXPECT_THROW(vec.insert(vec.begin(), huge, 1), std::length_error);
+        EXPECT_THROW(vec.resize(huge), std::length_error);
+        EXPECT_THROW(vec.assign(huge, 1), std::length_error);
+        EXPECT_THROW(int_vector(huge, 1), std::length_error);
+        EXPECT_THAT(vec, ElementsAre(1, 2, 3));
+    }
+
+    TEST_F(exception_tests, count_constructor__throws) {
+        throwing::countdown = -1;
+        const int live = throwing::live;
+        {
+            const struct throwing value = 1;
+            throwing::countdown = 2;
+
+            EXPECT_THROW(
+                vector<struct throwing>(3, value),
+                std::runtime_error
+            );
+        }
+
+        EXPECT_EQ(throwing::live, live);
+        throwing::countdown = -1;
     }
 
     // ── Constexpr Tests ─────────────────────────────────────────────────────

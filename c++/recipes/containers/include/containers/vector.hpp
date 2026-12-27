@@ -222,19 +222,33 @@ namespace containers {
             }
         }
 
-        // The capacity to grow to so that at least `required` elements fit:
-        // double the current capacity, or `required` if that's more.
+        // The capacity to grow to so that `count` more elements fit: double
+        // the current capacity, or just enough for them if that's more.
+        // Takes the count, not the new size, which could overflow.
         [[nodiscard]]
-        constexpr auto grown_capacity(const size_type required) const
+        constexpr auto grown_capacity(const size_type count) const
             -> size_type {
             const size_type max = this->max_size();
-            if (required > max) {
+            if (count > max - this->sz) {
                 throw std::length_error("containers::vector");
             }
             if (this->cap >= max / 2) {
                 return max;
             }
-            return std::max(required, 2 * this->cap);
+            return std::max(this->sz + count, 2 * this->cap);
+        }
+
+        // Gives a vector with no buffer one of exactly `n` slots, and fills
+        // it with elements made by `make(p)`. Never moves an element, so
+        // they don't have to be movable.
+        template<typename Make>
+        constexpr void initialize_with(const size_type n, Make&& make) {
+            if (n != 0) {
+                this->buffer = this->allocate(n);
+                this->cap = n;
+                this->construct_n(this->raw(), n, make);
+                this->sz = n;
+            }
         }
 
         // Moves the elements into a new buffer of `new_cap` slots, with
@@ -314,7 +328,7 @@ namespace containers {
 
                 if (n > this->cap - this->sz) {
                     this->reallocate_with(
-                        this->grown_capacity(this->sz + n),
+                        this->grown_capacity(n),
                         pos,
                         n,
                         make
@@ -437,7 +451,7 @@ namespace containers {
             const size_type count = n - this->sz;
             if (n > this->cap) {
                 this->reallocate_with(
-                    this->grown_capacity(n),
+                    this->grown_capacity(count),
                     this->sz,
                     count,
                     [&](value_type* const where) {
@@ -464,7 +478,9 @@ namespace containers {
             const size_type n,
             const allocator_type& alloc = allocator_type()
         ) : vector(alloc) {
-            this->resize(n);
+            this->initialize_with(n, [&](value_type* const p) {
+                this->construct(p);
+            });
         }
 
         // `n` copies of `value`.
@@ -473,7 +489,9 @@ namespace containers {
             const value_type& value,
             const allocator_type& alloc = allocator_type()
         ) : vector(alloc) {
-            this->resize(n, value);
+            this->initialize_with(n, [&](value_type* const p) {
+                this->construct(p, value);
+            });
         }
 
         template<std::input_iterator InputIt>
@@ -860,7 +878,7 @@ namespace containers {
 
             if (n > this->cap - this->sz) {
                 this->reallocate_with(
-                    this->grown_capacity(this->sz + n),
+                    this->grown_capacity(n),
                     pos,
                     n,
                     [&](value_type* const where) {
@@ -926,7 +944,7 @@ namespace containers {
 
             if (this->sz == this->cap) {
                 this->reallocate_with(
-                    this->grown_capacity(this->sz + 1),
+                    this->grown_capacity(1),
                     pos,
                     1,
                     [&](value_type* const where) {
@@ -960,7 +978,7 @@ namespace containers {
         constexpr auto emplace_back(Args&&... args) -> reference {
             if (this->sz == this->cap) {
                 this->reallocate_with(
-                    this->grown_capacity(this->sz + 1),
+                    this->grown_capacity(1),
                     this->sz,
                     1,
                     [&](value_type* const where) {
