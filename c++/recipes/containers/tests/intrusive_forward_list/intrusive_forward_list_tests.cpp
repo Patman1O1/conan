@@ -688,7 +688,7 @@ namespace containers::intrusive_forward_list_testing {
             1u
         );
         EXPECT_EQ(
-            list.remove_if_and_dispose(
+            list.remove_and_dispose_if(
                 [](const auto&) { return true; },
                 disposer
             ),
@@ -839,7 +839,7 @@ namespace containers::intrusive_forward_list_testing {
         item_list list = make_owned({1, 2, 3, 4});
 
         EXPECT_THROW(
-            list.remove_if_and_dispose(
+            list.remove_and_dispose_if(
                 [](const struct item& element) -> bool {
                     if (element.value == 3) {
                         throw std::runtime_error("throwing");
