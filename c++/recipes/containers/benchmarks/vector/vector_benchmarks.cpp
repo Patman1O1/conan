@@ -1,7 +1,6 @@
 // ISO C Includes
 
 // ISO C++ Includes
-<<<<<<< HEAD
 #include <array>
 
 // Google Benchmark Includes
