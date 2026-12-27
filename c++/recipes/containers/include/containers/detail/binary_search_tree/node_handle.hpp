@@ -1,0 +1,186 @@
+#ifndef CONTAINERS_DETAIL_BINARY_SEARCH_TREE_NODE_HANDLE_HPP
+#define CONTAINERS_DETAIL_BINARY_SEARCH_TREE_NODE_HANDLE_HPP
+
+// ISO C++ Includes
+#include <functional>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <utility>
+
+// Local Includes
+#include "containers/detail/binary_search_tree/node.hpp"
+
+namespace containers {
+    // ── `class binary_search_tree` Forward Declaration ──────────────────────
+    template<typename, typename, typename>
+    class binary_search_tree;
+} // namespace containers
+
+namespace containers::detail::binary_search_tree {
+    // ── `class node_handle` Definition ──────────────────────────────────────
+    // Owns a node taken out of a tree, so its element can be changed or moved
+    // to another tree without copying it.
+    template<typename T, typename Allocator = std::allocator<T>>
+    class node_handle {
+    public:
+        // ── Type Aliases (Public) ───────────────────────────────────────────
+        using value_type = T;
+
+        using allocator_type = Allocator;
+
+        using reference = value_type&;
+
+        using ator_traits = std::allocator_traits<allocator_type>;
+
+    private:
+        // ── Type Aliases (Private) ──────────────────────────────────────────
+        using container_node_type = struct node<value_type>;
+
+        using node_allocator_type =
+            ator_traits::template rebind_alloc<container_node_type>;
+
+        using node_ator_traits = std::allocator_traits<node_allocator_type>;
+
+        using container_node_pointer = node_ator_traits::pointer;
+
+        // ── Friends ─────────────────────────────────────────────────────────
+        template<typename, typename, typename>
+        friend class containers::binary_search_tree;
+
+        // ── Fields ──────────────────────────────────────────────────────────
+        container_node_type* node_;
+
+        // Has a value exactly when `node_` isn't null.
+        std::optional<allocator_type> alloc_;
+
+        // ── Constructors (Private) ──────────────────────────────────────────
+        explicit constexpr node_handle(
+            container_node_type* const node,
+            const allocator_type& alloc
+        ) noexcept : node_(node), alloc_(alloc) {}
+
+        // ── Static Methods (Private) ────────────────────────────────────────
+        // Destroys the value and frees the node. The node's destructor would
+        // destroy the value again, so it isn't run.
+        static constexpr void free_node(
+            allocator_type& alloc,
+            container_node_type* const node
+        ) noexcept {
+            ator_traits::destroy(alloc, std::addressof(node->value));
+
+            node_allocator_type node_alloc(alloc);
+            node_ator_traits::deallocate(
+                node_alloc,
+                std::pointer_traits<container_node_pointer>::pointer_to(
+                    *node
+                ),
+                1
+            );
+        }
+
+        // ── Methods (Private) ───────────────────────────────────────────────
+        constexpr void reset() noexcept {
+            if (!this->empty()) {
+                allocator_type alloc(*this->alloc_);
+                free_node(alloc, this->release());
+            }
+        }
+
+        // Gives up the node without freeing it.
+        constexpr auto release() noexcept -> container_node_type* {
+            this->alloc_.reset();
+            return std::exchange(this->node_, nullptr);
+        }
+
+    public:
+        // ── Constructors ────────────────────────────────────────────────────
+        constexpr node_handle() noexcept : node_(nullptr),
+                                           alloc_(std::nullopt) {}
+
+        constexpr node_handle(const node_handle&) = delete;
+
+        constexpr node_handle(
+            node_handle&& other
+        ) noexcept : node_(std::exchange(other.node_, nullptr)),
+                     alloc_(std::exchange(other.alloc_, std::nullopt)) {}
+
+        // ── Destructor ──────────────────────────────────────────────────────
+        constexpr ~node_handle() noexcept { this->reset(); }
+
+        // ── Operators ───────────────────────────────────────────────────────
+        constexpr auto operator=(const node_handle&) -> node_handle& = delete;
+
+        constexpr auto operator=(
+            node_handle&& other
+        ) noexcept -> node_handle& {
+            if (this == &other) [[unlikely]] {
+                return *this;
+            }
+
+            // The allocator goes with the node it must free. Emplacing it
+            // needs no assignment, which allocators may not have.
+            this->reset();
+            if (!other.empty()) {
+                this->alloc_.emplace(std::move(*other.alloc_));
+                this->node_ = other.release();
+            }
+            return *this;
+        }
+
+        [[nodiscard]]
+        explicit constexpr operator bool() const noexcept {
+            return !this->empty();
+        }
+
+        // ── Methods (Public) ────────────────────────────────────────────────
+        [[nodiscard]]
+        constexpr auto empty() const noexcept -> bool {
+            return this->node_ == nullptr;
+        }
+
+        [[nodiscard]]
+        constexpr auto try_get_allocator(
+        ) const noexcept -> std::optional<allocator_type> {
+            return this->alloc_;
+        }
+
+        [[nodiscard]]
+        constexpr auto get_allocator() const -> allocator_type {
+            return this->alloc_.value();
+        }
+
+        [[nodiscard]]
+        constexpr auto try_value(
+        ) const noexcept -> std::optional<std::reference_wrapper<value_type>> {
+            if (this->empty()) {
+                return std::nullopt;
+            }
+
+            return this->node_->value;
+        }
+
+        [[nodiscard]]
+        constexpr auto value() const -> reference {
+            if (this->empty()) {
+                throw std::runtime_error(
+                    "Cannot access an empty node's value."
+                );
+            }
+            return this->node_->value;
+        }
+
+        constexpr void swap(node_handle& other) noexcept {
+            node_handle old = std::move(*this);
+            *this = std::move(other);
+            other = std::move(old);
+        }
+
+        friend constexpr void swap(
+            node_handle& lhs,
+            node_handle& rhs
+        ) noexcept { lhs.swap(rhs); }
+    };
+} // namespace containers::detail::binary_search_tree
+
+#endif // #ifndef CONTAINERS_DETAIL_BINARY_SEARCH_TREE_NODE_HANDLE_HPP
