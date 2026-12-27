@@ -15,7 +15,7 @@
 #include "containers/detail/b_tree/position.hpp"
 
 namespace containers {
-    // ── `class b_tree` Forward Declaration ─────────────────────────────
+    // ── `class b_tree` Forward Declaration ──────────────────────────────────
     template<typename, typename, typename>
     class b_tree;
 } // namespace containers

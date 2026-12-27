@@ -29,7 +29,7 @@
 #include "containers/detail/synth_three_way_fn.hpp"
 
 namespace containers {
-    // ── `class b_tree` Definition ──────────────────────────────────────
+    // ── `class b_tree` Definition ───────────────────────────────────────────
     // A sorted container of unique keys, with the same interface as
     // `std::set<Key, Compare, Allocator>`.
     //

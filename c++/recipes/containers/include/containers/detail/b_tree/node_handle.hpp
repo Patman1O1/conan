@@ -12,7 +12,7 @@
 #include "containers/detail/b_tree/slot.hpp"
 
 namespace containers {
-    // ── `class b_tree` Forward Declaration ─────────────────────────────
+    // ── `class b_tree` Forward Declaration ──────────────────────────────────
     template<typename, typename, typename>
     class b_tree;
 } // namespace containers
