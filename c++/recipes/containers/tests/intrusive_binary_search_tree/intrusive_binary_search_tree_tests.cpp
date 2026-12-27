@@ -1182,6 +1182,29 @@ namespace containers::intrusive_binary_search_tree_testing {
         EXPECT_TRUE(check());
     }
 
+    TEST_F(constexpr_tests, frees_elements_at_compile_time) {
+        constexpr auto check = [] -> bool {
+            value_tree tree;
+            for (const int value : {2, 1, 3}) {
+                tree.insert(*new item(value));
+            }
+
+            const std::default_delete<item> dispose;
+            tree.erase_and_dispose(tree.begin(), dispose);
+
+            // An element reached through an iterator can be freed too.
+            struct item* const first = &*tree.begin();
+            tree.erase(tree.begin());
+            delete first;
+
+            tree.clear_and_dispose(dispose);
+            return tree.empty();
+        };
+        static_assert(check());
+
+        EXPECT_TRUE(check());
+    }
+
     // ── Function Tests ──────────────────────────────────────────────────────
     TEST_F(function_tests, erase_if__unlinks_matching) {
         items made = make_items({4, 2, 6, 1, 3, 5, 7});

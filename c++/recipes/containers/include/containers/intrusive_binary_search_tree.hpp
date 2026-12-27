@@ -123,18 +123,20 @@ namespace containers {
         size_type count_;
 
         // ── Static Methods (Private) ────────────────────────────────────────
+        // This casts a pointer, not a reference, because GCC 14 wouldn't let
+        // the element be deleted in a constant expression after the latter.
         [[nodiscard]]
         static constexpr auto value_of(
             hook_type* const hook
         ) noexcept -> reference {
-            return static_cast<reference>(*hook);
+            return *static_cast<pointer>(hook);
         }
 
         [[nodiscard]]
         static constexpr auto hook_of(
             reference value
         ) noexcept -> hook_type* {
-            return std::addressof(static_cast<hook_type&>(value));
+            return static_cast<hook_type*>(std::addressof(value));
         }
 
         // Puts the subtree `with`, which may be null, in the place of `hook`.

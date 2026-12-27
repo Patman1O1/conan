@@ -107,7 +107,7 @@ namespace containers::detail::intrusive_binary_search_tree {
 
         [[nodiscard]]
         constexpr auto operator*() const noexcept -> reference {
-            return static_cast<reference>(*this->hook_);
+            return *static_cast<pointer>(this->hook_);
         }
 
         [[nodiscard]]
