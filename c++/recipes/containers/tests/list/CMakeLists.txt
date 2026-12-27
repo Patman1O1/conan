@@ -1,24 +1,24 @@
 # ───────────────────────────────────────────────────────────────────────────── 
-# Target: forward_list_tests
-# Alias: containers::forward_list_tests
+# Target: list_tests
+# Alias: containers::list_tests
 # Type: Executable
 # Dependencies: containers::gtest_targets,
 #               containers::header
 # ─────────────────────────────────────────────────────────────────────────────
 # Target definition
-add_executable(forward_list_tests)
+add_executable(list_tests)
 
 # Target alias
-add_executable(containers::forward_list_tests ALIAS forward_list_tests)
+add_executable(containers::list_tests ALIAS list_tests)
 
 # Target sources
-target_sources(forward_list_tests
+target_sources(list_tests
     PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/forward_list_tests.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/list_tests.cpp
 )
 
 # Target dependencies
-target_link_libraries(forward_list_tests
+target_link_libraries(list_tests
     PRIVATE
         containers::gtest_targets
         containers::headers
@@ -26,13 +26,13 @@ target_link_libraries(forward_list_tests
 
 # Register every Google Test case with CTest. Discovery runs when the tests
 # run, in the same environment, so shared libraries from Conan are found.
-gtest_discover_tests(forward_list_tests
+gtest_discover_tests(list_tests
     DISCOVERY_MODE PRE_TEST
 )
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Target: node_base_tests
-# Alias: containers::forward_list::node_base_tests
+# Alias: containers::list::node_base_tests
 # Type: Executable
 # Dependencies: containers::gtest_targets,
 #               containers::header
@@ -41,7 +41,7 @@ gtest_discover_tests(forward_list_tests
 add_executable(node_base_tests)
 
 # Target alias
-add_executable(containers::forward_list::node_base_tests
+add_executable(containers::list::node_base_tests
         ALIAS node_base_tests
 )
 
@@ -66,7 +66,7 @@ gtest_discover_tests(node_base_tests
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Target: node_tests
-# Alias: containers::forward_list::node_tests
+# Alias: containers::list::node_tests
 # Type: Executable
 # Dependencies: containers::gtest_targets,
 #               containers::header
@@ -75,7 +75,7 @@ gtest_discover_tests(node_base_tests
 add_executable(node_tests)
 
 # Target alias
-add_executable(containers::forward_list::node_tests ALIAS node_tests)
+add_executable(containers::list::node_tests ALIAS node_tests)
 
 # Target sources
 target_sources(node_tests
@@ -98,7 +98,7 @@ gtest_discover_tests(node_tests
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Target: node_handle_tests
-# Alias: containers::forward_list::node_handle_tests
+# Alias: containers::list::node_handle_tests
 # Type: Executable
 # Dependencies: containers::gtest_targets,
 #               containers::header
@@ -107,7 +107,7 @@ gtest_discover_tests(node_tests
 add_executable(node_handle_tests)
 
 # Target alias
-add_executable(containers::forward_list::node_handle_tests
+add_executable(containers::list::node_handle_tests
     ALIAS node_handle_tests
 )
 
@@ -132,7 +132,7 @@ gtest_discover_tests(node_handle_tests
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Target: iterator_tests
-# Alias: containers::forward_list::iterator_tests
+# Alias: containers::list::iterator_tests
 # Type: Executable
 # Dependencies: containers::gtest_targets,
 #               containers::header
@@ -141,7 +141,7 @@ gtest_discover_tests(node_handle_tests
 add_executable(iterator_tests)
 
 # Target alias
-add_executable(containers::forward_list::iterator_tests ALIAS iterator_tests)
+add_executable(containers::list::iterator_tests ALIAS iterator_tests)
 
 # Target sources
 target_sources(iterator_tests
@@ -164,7 +164,7 @@ gtest_discover_tests(iterator_tests
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Target: const_iterator_tests
-# Alias: containers::forward_list::const_iterator_tests
+# Alias: containers::list::const_iterator_tests
 # Type: Executable
 # Dependencies: containers::gtest_targets,
 #               containers::header
@@ -173,7 +173,7 @@ gtest_discover_tests(iterator_tests
 add_executable(const_iterator_tests)
 
 # Target alias
-add_executable(containers::forward_list::const_iterator_tests
+add_executable(containers::list::const_iterator_tests
     ALIAS const_iterator_tests
 )
 
