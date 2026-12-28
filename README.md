@@ -20,6 +20,13 @@ there. Install it into your Conan home with:
 conan config install https://github.com/Patman1O1/conan.git -sf extensions -tf extensions
 ```
 
+Or, from a clone of this repository:
+
+```sh
+bin/install-extensions.sh          # keeps extensions that are already present
+bin/install-extensions.sh --force  # overwrites them
+```
+
 Then run it in the project's directory:
 
 ```sh
