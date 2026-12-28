@@ -4,4 +4,8 @@
 
 # Conan
 
-My personal Conan recipe index.
+My personal Conan package index. Conan is a package manager for C/C++ projects.
+More information about Conan itself can be found below.
+
+- Homepage: https://conan.io/
+- Github: https://github.com/conan-io/conan
