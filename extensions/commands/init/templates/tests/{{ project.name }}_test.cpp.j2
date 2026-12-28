@@ -1,0 +1,16 @@
+// Google Test Includes
+#include <gtest/gtest.h>
+#include <gmock/gmock.h>
+
+{% if project.type != "Executable" %}
+// Local Includes
+#include <{{ project.namespace }}/{{ project.name }}{{ language.hdr_ext }}>
+{% endif %}
+
+namespace {{ project.name }}_testing {
+
+TEST({{ project.name|to_pascal_case }}, Builds) {
+    SUCCEED();
+}
+
+} // namespace {{ project.name }}_testing
