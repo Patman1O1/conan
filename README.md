@@ -1,5 +1,5 @@
 <picture>
-   <img alt="Conan" src="https://raw.githubusercontent.com/patman1o1/conan/main/.github/conan-io.svg">
+   <img alt="Conan" src="https://raw.githubusercontent.com/patman1o1/conan/main/.github/conan-io.svg" width="25%">
 </picture>
 
 # Conan
