@@ -11,6 +11,7 @@
 #include <limits>
 #include <list>
 #include <memory>
+#include <mutex>
 #include <ranges>
 #include <sstream>
 #include <stdexcept>
@@ -245,6 +246,20 @@ namespace containers::vector_testing {
             int value;
         };
 
+        // ── `struct unassignable` Definition ────────────────────────────────
+        // Can be copied, but not assigned to.
+        struct unassignable {
+            // ── Fields ──────────────────────────────────────────────────────
+            const int value;
+
+            // ── Operators ───────────────────────────────────────────────────
+            [[nodiscard]]
+            friend constexpr auto operator==(
+                const struct unassignable&,
+                const struct unassignable&
+            ) noexcept -> bool = default;
+        };
+
         // ── `struct tree` Definition ────────────────────────────────────────
         // Holds a vector of itself while still incomplete, as `std::vector`
         // allows.
@@ -355,6 +370,14 @@ namespace containers::vector_testing {
 
         EXPECT_THAT(vec, ElementsAre(0, 0, 0, 0));
         EXPECT_EQ(vec.capacity(), 4u);
+    }
+
+    TEST_F(constructor_tests, count_constructor__immovable_elements) {
+        const vector<std::mutex> vec(3);
+
+        EXPECT_EQ(vec.size(), 3u);
+        EXPECT_EQ(vec.capacity(), 3u);
+        EXPECT_TRUE(vector<std::mutex>(0).empty());
     }
 
     TEST_F(constructor_tests, count_constructor__is_explicit) {
@@ -494,6 +517,46 @@ namespace containers::vector_testing {
         EXPECT_NE(dst_vec.data(), src_vec.data());
         EXPECT_EQ(src_vec.size(), 2u);
         EXPECT_EQ(dst_vec.get_allocator().id, 2);
+    }
+
+    TEST_F(constructor_tests, never_assign_elements) {
+        using allocator = struct test_allocator<struct unassignable, false>;
+        using unassignable_vector = vector<struct unassignable, allocator>;
+        struct allocation_stats stats;
+        const allocator alloc(&stats, 1);
+        const std::list<int> values{1, 2};
+        auto input = input_of("1 2");
+        const auto to_element = std::views::transform([](const int x) {
+            return unassignable{x};
+        });
+
+        const unassignable_vector from_list({{1}, {2}}, alloc);
+        const unassignable_vector from_iterators(
+            from_list.begin(),
+            from_list.end(),
+            alloc
+        );
+        const unassignable_vector from_range(
+            std::from_range,
+            values | to_element,
+            alloc
+        );
+        const unassignable_vector from_input(
+            std::from_range,
+            std::views::istream<int>(input) | to_element,
+            alloc
+        );
+        unassignable_vector copy(from_list);
+        const unassignable_vector moved(
+            std::move(copy),
+            allocator(&stats, 2)
+        );
+
+        EXPECT_THAT(from_list, ElementsAre(unassignable{1}, unassignable{2}));
+        EXPECT_EQ(from_iterators, from_list);
+        EXPECT_EQ(from_range, from_list);
+        EXPECT_EQ(from_input, from_list);
+        EXPECT_EQ(moved, from_list);
     }
 
     TEST_F(constructor_tests, deduction_guides) {
@@ -1028,6 +1091,19 @@ namespace containers::vector_testing {
         EXPECT_THAT(vec, ElementsAre(1, 2, 3, 4, 5));
     }
 
+    TEST_F(method_tests, append_range__never_assigns_elements) {
+        vector<struct unassignable> vec{{1}};
+        vec.reserve(3);
+        const std::list<struct unassignable> values{{2}, {3}};
+
+        vec.append_range(values);
+        vec.append_range(values);
+
+        EXPECT_EQ(vec.size(), 5u);
+        EXPECT_EQ(vec[2].value, 3);
+        EXPECT_EQ(vec[4].value, 3);
+    }
+
     TEST_F(method_tests, pop_back__removes_last) {
         const auto value = std::make_shared<int>(1);
         vector<std::shared_ptr<int>> vec{value, value};
@@ -1378,6 +1454,35 @@ namespace containers::vector_testing {
         );
         EXPECT_THROW(vec.resize(vec.max_size() + 1), std::length_error);
         EXPECT_THAT(vec, ElementsAre(1));
+    }
+
+    TEST_F(exception_tests, length_error__count_overflows) {
+        // The new size would overflow, not just be too large.
+        int_vector vec{1, 2, 3};
+        const std::size_t huge = std::numeric_limits<std::size_t>::max() - 1;
+
+        EXPECT_THROW(vec.insert(vec.begin(), huge, 1), std::length_error);
+        EXPECT_THROW(vec.resize(huge), std::length_error);
+        EXPECT_THROW(vec.assign(huge, 1), std::length_error);
+        EXPECT_THROW(int_vector(huge, 1), std::length_error);
+        EXPECT_THAT(vec, ElementsAre(1, 2, 3));
+    }
+
+    TEST_F(exception_tests, count_constructor__throws) {
+        throwing::countdown = -1;
+        const int live = throwing::live;
+        {
+            const struct throwing value = 1;
+            throwing::countdown = 2;
+
+            EXPECT_THROW(
+                vector<struct throwing>(3, value),
+                std::runtime_error
+            );
+        }
+
+        EXPECT_EQ(throwing::live, live);
+        throwing::countdown = -1;
     }
 
     // ── Constexpr Tests ─────────────────────────────────────────────────────
