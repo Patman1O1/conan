@@ -1,24 +1,26 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# Target: forward_list_benchmarks
-# Alias: containers::forward_list_benchmarks
+# Target: binary_search_tree_benchmarks
+# Alias: containers::binary_search_tree_benchmarks
 # Type: Executable
 # Dependencies: benchmark::benchmark_main,
 #               containers::headers
 # ─────────────────────────────────────────────────────────────────────────────
 # Target definition
-add_executable(forward_list_benchmarks)
+add_executable(binary_search_tree_benchmarks)
 
 # Target alias
-add_executable(containers::forward_list_benchmarks ALIAS forward_list_benchmarks)
+add_executable(containers::binary_search_tree_benchmarks
+    ALIAS binary_search_tree_benchmarks
+)
 
 # Target sources
-target_sources(forward_list_benchmarks
+target_sources(binary_search_tree_benchmarks
     PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/forward_list_benchmarks.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/binary_search_tree_benchmarks.cpp
 )
 
 # Target dependencies
-target_link_libraries(forward_list_benchmarks
+target_link_libraries(binary_search_tree_benchmarks
     PRIVATE
         benchmark::benchmark_main
         containers::headers
