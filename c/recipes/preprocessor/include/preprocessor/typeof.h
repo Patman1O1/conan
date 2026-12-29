@@ -12,4 +12,4 @@
     #error "c_pp_typeof is not supported by this compiler"
 #endif
 
-#endif // #ifndef C_PREPROCESSOR_TYPEOF_H
+#endif // C_PREPROCESSOR_TYPEOF_H
