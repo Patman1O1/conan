@@ -15,4 +15,4 @@
     #define c_pp_alignof(type) offsetof(struct { char c; type t; }, t)
 #endif
 
-#endif // #ifndef C_PREPROCESSOR_ALIGNOF_H
+#endif // C_PREPROCESSOR_ALIGNOF_H
