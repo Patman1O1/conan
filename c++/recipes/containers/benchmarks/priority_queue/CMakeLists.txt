@@ -1,24 +1,26 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# Target: forward_list_benchmarks
-# Alias: containers::forward_list_benchmarks
+# Target: priority_queue_benchmarks
+# Alias: containers::priority_queue_benchmarks
 # Type: Executable
 # Dependencies: benchmark::benchmark_main,
 #               containers::headers
 # ─────────────────────────────────────────────────────────────────────────────
 # Target definition
-add_executable(forward_list_benchmarks)
+add_executable(priority_queue_benchmarks)
 
 # Target alias
-add_executable(containers::forward_list_benchmarks ALIAS forward_list_benchmarks)
+add_executable(containers::priority_queue_benchmarks
+    ALIAS priority_queue_benchmarks
+)
 
 # Target sources
-target_sources(forward_list_benchmarks
+target_sources(priority_queue_benchmarks
     PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/forward_list_benchmarks.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/priority_queue_benchmarks.cpp
 )
 
 # Target dependencies
-target_link_libraries(forward_list_benchmarks
+target_link_libraries(priority_queue_benchmarks
     PRIVATE
         benchmark::benchmark_main
         containers::headers
