@@ -16,4 +16,4 @@
     #error "c_pp_alignas is not supported by this compiler"
 #endif
 
-#endif // #ifndef C_PREPROCESSOR_ALIGNAS_H
+#endif // C_PREPROCESSOR_ALIGNAS_H
