@@ -1,5 +1,5 @@
-#ifndef CONTAINERS_DETAIL_FORWARD_LIST_NODE_HANDLE_HPP
-#define CONTAINERS_DETAIL_FORWARD_LIST_NODE_HANDLE_HPP
+#ifndef CONTAINERS_DETAIL_HASH_TABLE_NODE_HANDLE_HPP
+#define CONTAINERS_DETAIL_HASH_TABLE_NODE_HANDLE_HPP
 
 // ISO C++ Includes
 #include <functional>
@@ -9,15 +9,18 @@
 #include <utility>
 
 // Local Includes
-#include "containers/detail/forward_list/node.hpp"
+#include "containers/detail/hash_table/node.hpp"
 
 namespace containers {
-    template<typename, typename>
-    class forward_list;
+    // ── `class hash_table` Forward Declaration ──────────────────────────────
+    template<typename, typename, typename, typename>
+    class hash_table;
 } // namespace containers
 
-namespace containers::detail::forward_list {
-    // ── `struct node_handle` Definition ─────────────────────────────────────
+namespace containers::detail::hash_table {
+    // ── `class node_handle` Definition ──────────────────────────────────────
+    // Owns a node taken out of a table, so its element can be changed or moved
+    // to another table without copying it.
     template<typename T, typename Allocator = std::allocator<T>>
     class node_handle {
     public:
@@ -42,50 +45,71 @@ namespace containers::detail::forward_list {
         using container_node_pointer = node_ator_traits::pointer;
 
         // ── Friends ─────────────────────────────────────────────────────────
-        friend class containers::forward_list<value_type, allocator_type>;
+        template<typename, typename, typename, typename>
+        friend class containers::hash_table;
 
         // ── Fields ──────────────────────────────────────────────────────────
-        container_node_pointer node_;
+        container_node_type* node_;
 
-        [[no_unique_address]]
+        // Has a value exactly when `node_` isn't null.
         std::optional<allocator_type> alloc_;
 
         // ── Constructors (Private) ──────────────────────────────────────────
         explicit constexpr node_handle(
-            container_node_pointer const node,
+            container_node_type* const node,
             const allocator_type& alloc
         ) noexcept : node_(node), alloc_(alloc) {}
 
-        // ── Methods (Private) ───────────────────────────────────────────────
-        constexpr void destroy_node() noexcept {
-            if (this->empty()) {
-                return;
-            }
+        // ── Static Methods (Private) ────────────────────────────────────────
+        // Destroys the value and frees the node. The node's destructor would
+        // destroy the value again, so it isn't run.
+        static constexpr void free_node(
+            allocator_type& alloc,
+            container_node_type* const node
+        ) noexcept {
+            ator_traits::destroy(alloc, std::addressof(node->value));
 
-            node_allocator_type alloc(this->alloc_.value());
-            node_ator_traits::destroy(alloc, std::to_address(this->node_));
-            node_ator_traits::deallocate(alloc, this->node_, 1);
+            node_allocator_type node_alloc(alloc);
+            node_ator_traits::deallocate(
+                node_alloc,
+                std::pointer_traits<container_node_pointer>::pointer_to(
+                    *node
+                ),
+                1
+            );
         }
+
+        // ── Methods (Private) ───────────────────────────────────────────────
+        constexpr void reset() noexcept {
+            if (!this->empty()) {
+                allocator_type alloc(*this->alloc_);
+                free_node(alloc, this->release());
+            }
+        }
+
+        // Gives up the node without freeing it.
+        constexpr auto release() noexcept -> container_node_type* {
+            this->alloc_.reset();
+            return std::exchange(this->node_, nullptr);
+        }
+
     public:
         // ── Constructors ────────────────────────────────────────────────────
         constexpr node_handle() noexcept : node_(nullptr),
                                            alloc_(std::nullopt) {}
 
-        constexpr node_handle(const node_handle&) noexcept = delete;
+        constexpr node_handle(const node_handle&) = delete;
 
         constexpr node_handle(
-             node_handle&& other
-        ) noexcept
-        : node_(std::exchange(other.node_, nullptr)),
-          alloc_(std::exchange(other.alloc_, std::nullopt)) {}
+            node_handle&& other
+        ) noexcept : node_(std::exchange(other.node_, nullptr)),
+                     alloc_(std::exchange(other.alloc_, std::nullopt)) {}
 
         // ── Destructor ──────────────────────────────────────────────────────
-        constexpr ~node_handle() noexcept { this->destroy_node(); }
+        constexpr ~node_handle() noexcept { this->reset(); }
 
         // ── Operators ───────────────────────────────────────────────────────
-        constexpr auto operator=(
-            const node_handle&
-        ) noexcept -> node_handle& = delete;
+        constexpr auto operator=(const node_handle&) -> node_handle& = delete;
 
         constexpr auto operator=(
             node_handle&& other
@@ -94,24 +118,15 @@ namespace containers::detail::forward_list {
                 return *this;
             }
 
-            this->destroy_node();
-            this->node_ = std::exchange(other.node_, nullptr);
-            if (other.alloc_.has_value()) {
-                this->alloc_.emplace(std::move(other.alloc_.value()));
-                other.alloc_.reset();
+            // The allocator goes with the node it must free. Emplacing it
+            // needs no assignment, which allocators may not have.
+            this->reset();
+            if (!other.empty()) {
+                this->alloc_.emplace(std::move(*other.alloc_));
+                this->node_ = other.release();
             }
-
             return *this;
         }
-
-        [[nodiscard]]
-        constexpr auto operator==(
-            const node_handle& other
-        ) const noexcept(
-            noexcept(
-                this->node_ == other.node_ && this->alloc_ == other.alloc_
-            )
-        ) -> bool = default;
 
         [[nodiscard]]
         explicit constexpr operator bool() const noexcept {
@@ -156,21 +171,9 @@ namespace containers::detail::forward_list {
         }
 
         constexpr void swap(node_handle& other) noexcept {
-            using std::swap;
-
-            if (this->alloc_.has_value() && other.alloc_.has_value()) {
-                if constexpr (ator_traits::propagate_on_container_swap::value) {
-                    swap(this->alloc_.value(), other.alloc_.value());
-                }
-            } else if (this->alloc_.has_value()) {
-                other.alloc_.emplace(std::move(this->alloc_.value()));
-                this->alloc_.reset();
-            } else if (other.alloc_.has_value()) {
-                this->alloc_.emplace(std::move(other.alloc_.value()));
-                other.alloc_.reset();
-            }
-
-            swap(this->node_, other.node_);
+            node_handle old = std::move(*this);
+            *this = std::move(other);
+            other = std::move(old);
         }
 
         friend constexpr void swap(
@@ -178,6 +181,6 @@ namespace containers::detail::forward_list {
             node_handle& rhs
         ) noexcept { lhs.swap(rhs); }
     };
-} // namespace containers::detail::forward_list
+} // namespace containers::detail::hash_table
 
-#endif // #ifndef CONTAINERS_DETAIL_FORWARD_LIST_NODE_HANDLE_HPP
+#endif // #ifndef CONTAINERS_DETAIL_HASH_TABLE_NODE_HANDLE_HPP

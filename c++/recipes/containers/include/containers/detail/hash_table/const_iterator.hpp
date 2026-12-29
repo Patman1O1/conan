@@ -1,5 +1,5 @@
-#ifndef CONTAINERS_DETAIL_FORWARD_LIST_CONST_ITERATOR_HPP
-#define CONTAINERS_DETAIL_FORWARD_LIST_CONST_ITERATOR_HPP
+#ifndef CONTAINERS_DETAIL_HASH_TABLE_CONST_ITERATOR_HPP
+#define CONTAINERS_DETAIL_HASH_TABLE_CONST_ITERATOR_HPP
 
 // ISO C Includes
 #include <cstddef>
@@ -12,18 +12,21 @@
 #include <stdexcept>
 
 // Local Includes
-#include "containers/detail/forward_list/iterator.hpp"
-#include "containers/detail/forward_list/node.hpp"
-#include "containers/detail/forward_list/node_base.hpp"
+#include "containers/detail/hash_table/node.hpp"
+#include "containers/detail/hash_table/node_base.hpp"
 
 namespace containers {
-    // ── `class forward_list` Forward Declaration ────────────────────────────
-    template<typename, typename>
-    class forward_list;
+    // ── `class hash_table` Forward Declaration ──────────────────────────────
+    template<typename, typename, typename, typename>
+    class hash_table;
 } // namespace containers
 
-namespace containers::detail::forward_list {
+namespace containers::detail::hash_table {
     // ── `class const_iterator` Definition ───────────────────────────────────
+    // A table's only iterator type. Changing an element could change its hash,
+    // so there is no iterator that allows it. It doesn't depend on the table's
+    // hash function, so it stays valid when `merge` moves its element to a
+    // table with another one.
     template<typename T, typename Allocator = std::allocator<T>>
     class const_iterator {
     public:
@@ -46,10 +49,12 @@ namespace containers::detail::forward_list {
 
     private:
         // ── Friends ─────────────────────────────────────────────────────────
-        friend class containers::forward_list<value_type, allocator_type>;
+        template<typename, typename, typename, typename>
+        friend class containers::hash_table;
 
         // ── Fields ──────────────────────────────────────────────────────────
-        // Not const, so forward_list can modify the list at this position
+        // Not const, so a table can modify itself at this position. Null at
+        // the end.
         node_base* node_;
 
         // ── Constructor (Private) ───────────────────────────────────────────
@@ -61,11 +66,6 @@ namespace containers::detail::forward_list {
         // ── Constructors (Public) ───────────────────────────────────────────
         constexpr const_iterator() noexcept : node_(nullptr) {}
 
-        // Intentionally implicit: iterator -> const_iterator
-        constexpr const_iterator(
-            const iterator<value_type, allocator_type>& other
-        ) noexcept : node_(other.node_) {}
-
         // ── Operators ───────────────────────────────────────────────────────
         [[nodiscard]]
         constexpr auto operator==(
@@ -73,7 +73,7 @@ namespace containers::detail::forward_list {
         ) const noexcept -> bool = default;
 
         constexpr auto operator++() noexcept -> const_iterator& {
-            if (this->node_ != nullptr) {
+            if (this->has_value()) {
                 this->node_ = this->node_->next;
             }
             return *this;
@@ -96,6 +96,7 @@ namespace containers::detail::forward_list {
         }
 
         // ── Methods ─────────────────────────────────────────────────────────
+        // Whether this refers to an element, and not to the end.
         [[nodiscard]]
         constexpr auto has_value() const noexcept -> bool {
             return this->node_ != nullptr;
@@ -135,6 +136,6 @@ namespace containers::detail::forward_list {
             return current;
         }
     };
-} // namespace containers::detail::forward_list
+} // namespace containers::detail::hash_table
 
-#endif // #ifndef CONTAINERS_DETAIL_FORWARD_LIST_CONST_ITERATOR_HPP
+#endif // #ifndef CONTAINERS_DETAIL_HASH_TABLE_CONST_ITERATOR_HPP

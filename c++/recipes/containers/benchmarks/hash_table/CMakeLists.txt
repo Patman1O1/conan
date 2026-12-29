@@ -1,24 +1,26 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# Target: forward_list_benchmarks
-# Alias: containers::forward_list_benchmarks
+# Target: hash_table_benchmarks
+# Alias: containers::hash_table_benchmarks
 # Type: Executable
 # Dependencies: benchmark::benchmark_main,
 #               containers::headers
 # ─────────────────────────────────────────────────────────────────────────────
 # Target definition
-add_executable(forward_list_benchmarks)
+add_executable(hash_table_benchmarks)
 
 # Target alias
-add_executable(containers::forward_list_benchmarks ALIAS forward_list_benchmarks)
+add_executable(containers::hash_table_benchmarks
+    ALIAS hash_table_benchmarks
+)
 
 # Target sources
-target_sources(forward_list_benchmarks
+target_sources(hash_table_benchmarks
     PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/forward_list_benchmarks.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/hash_table_benchmarks.cpp
 )
 
 # Target dependencies
-target_link_libraries(forward_list_benchmarks
+target_link_libraries(hash_table_benchmarks
     PRIVATE
         benchmark::benchmark_main
         containers::headers
