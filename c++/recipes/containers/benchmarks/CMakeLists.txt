@@ -1,2 +1,2 @@
 # ── Subdirectories ───────────────────────────────────────────────────────────
-add_subdirectory(list)
+add_subdirectory(circular_vector)
