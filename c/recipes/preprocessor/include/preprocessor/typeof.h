@@ -4,7 +4,7 @@
 // Local Includes
 #include <preprocessor/stdc_version.h>
 
-#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= C_PREPROC_VERSION_C23
+#if C_PP_STDC_VERSION_HAS_C23
     #define c_pp_typeof(expr) typeof(expr)
 #elif defined(__GNUC__) || (defined(_MSC_VER) && _MSC_VER >= 1939)
     #define c_pp_typeof(expr) __typeof__(expr)
