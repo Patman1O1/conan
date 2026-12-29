@@ -5,6 +5,7 @@
 #define C_PP_STDC_VERSION_C99 199901L
 #define C_PP_STDC_VERSION_C11 201112L
 #define C_PP_STDC_VERSION_C17 201710L
+#define C_PP_STDC_VERSION_C2X 202000L // For experimental versions of C23
 #define C_PP_STDC_VERSION_C23 202311L
 
 /* Each HAS macro is 1 if the compiler is in that C standard or a later one. */
@@ -44,7 +45,7 @@
     #define C_PP_STDC_VERSION_HAS_C17 0
 #endif
 
-#if C_PP_STDC_VERSION_VALUE >= C_PP_STDC_VERSION_C23
+#if C_PP_STDC_VERSION_VALUE >= C_PP_STDC_VERSION_C2X
     #define C_PP_STDC_VERSION_HAS_C23 1
 #else
     #define C_PP_STDC_VERSION_HAS_C23 0
