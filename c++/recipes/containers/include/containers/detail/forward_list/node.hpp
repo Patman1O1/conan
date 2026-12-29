@@ -2,6 +2,7 @@
 #define CONTAINERS_DETAIL_FORWARD_LIST_NODE_HPP
 
 // ISO C++ Includes
+#include <concepts>
 #include <type_traits>
 #include <utility>
 
@@ -9,7 +10,20 @@
 #include "containers/detail/forward_list/node_base.hpp"
 
 namespace containers::detail::forward_list {
+    // ── `struct deferred_value_t` Definition ────────────────────────────────
+    // Asks for a `node` whose value isn't constructed yet.
+    struct deferred_value_t {
+        // ── Constructors ────────────────────────────────────────────────────
+        explicit constexpr deferred_value_t() noexcept = default;
+    };
+
+    // ── Constants ───────────────────────────────────────────────────────────
+    inline constexpr deferred_value_t deferred_value{};
+
     // ── `struct node` Definition ────────────────────────────────────────────
+    // The value is in a union so that a forward_list can construct and
+    // destroy it with its allocator, separately from the node. Every other
+    // use constructs the value with the node, and destroys it with the node.
     template<typename T>
     struct node : public node_base {
         // ── Type Aliases ────────────────────────────────────────────────────
@@ -20,12 +34,21 @@ namespace containers::detail::forward_list {
         using const_reference = const value_type&;
 
         // ── Fields ──────────────────────────────────────────────────────────
-        value_type value;
+        union {
+            value_type value;
+        };
 
         // ── Constructors ────────────────────────────────────────────────────
         constexpr node() noexcept(
             std::is_nothrow_default_constructible_v<value_type>
         ) : node_base(nullptr), value() {}
+
+        // Leaves `value` unconstructed. Whoever makes such a node must
+        // construct its value before using it. If the value is destroyed
+        // separately, the node must be freed without running its destructor.
+        explicit constexpr node(
+            const deferred_value_t
+        ) noexcept : node_base(nullptr) {}
 
         explicit constexpr node(const_reference value) noexcept(
             std::is_copy_constructible_v<value_type>
@@ -59,7 +82,15 @@ namespace containers::detail::forward_list {
 
         constexpr node(const struct node&) noexcept(
             std::is_nothrow_copy_constructible_v<value_type>
-        ) = default;
+        ) requires std::is_trivially_copy_constructible_v<value_type>
+        = default;
+
+        constexpr node(const struct node& other) noexcept(
+            std::is_nothrow_copy_constructible_v<value_type>
+        ) requires (
+            std::is_copy_constructible_v<value_type> &&
+            !std::is_trivially_copy_constructible_v<value_type>
+        ) : node_base(other), value(other.value) {}
 
         constexpr node(struct node&& other) noexcept(
             std::is_nothrow_move_constructible_v<value_type>
@@ -69,12 +100,30 @@ namespace containers::detail::forward_list {
         // ── Destructor ──────────────────────────────────────────────────────
         constexpr ~node() noexcept(
             std::is_nothrow_destructible_v<value_type>
-        ) = default;
+        ) requires std::is_trivially_destructible_v<value_type> = default;
+
+        constexpr ~node() noexcept(
+            std::is_nothrow_destructible_v<value_type>
+        ) { this->value.~value_type(); }
 
         // ── Operators ───────────────────────────────────────────────────────
         constexpr auto operator=(const struct node&) noexcept(
             std::is_nothrow_copy_assignable_v<value_type>
-        ) -> struct node& = default;
+        ) -> struct node&
+        requires std::is_trivially_copy_assignable_v<value_type> = default;
+
+        constexpr auto operator=(const struct node& other) noexcept(
+            std::is_nothrow_copy_assignable_v<value_type>
+        ) -> struct node&
+        requires (
+            std::is_copy_assignable_v<value_type> &&
+            !std::is_trivially_copy_assignable_v<value_type>
+        ) {
+            this->next = other.next;
+            this->value = other.value;
+
+            return *this;
+        }
 
         constexpr auto operator=(struct node&& other) noexcept(
             std::is_nothrow_move_assignable_v<value_type>
@@ -93,7 +142,10 @@ namespace containers::detail::forward_list {
         friend constexpr auto operator==(
             const struct node& lhs,
             const struct node& rhs
-        ) noexcept(noexcept(lhs.value == rhs.value)) -> bool = default;
+        ) noexcept(noexcept(lhs.value == rhs.value)) -> bool
+        requires std::equality_comparable<value_type> {
+            return lhs.next == rhs.next && lhs.value == rhs.value;
+        }
     };
 } // namespace containers::detail::forward_list
 
