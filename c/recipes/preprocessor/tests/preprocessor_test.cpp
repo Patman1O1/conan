@@ -3,7 +3,6 @@
 #include <gmock/gmock.h>
 
 // Local Includes
-#include <preprocessor/preprocessor.h>
 
 namespace preprocessor_testing {
 
