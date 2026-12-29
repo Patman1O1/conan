@@ -14,4 +14,4 @@
         extern char (*c_pp_static_assert_check(void))[(expr) ? 1 : -1]
 #endif
 
-#endif // #ifndef C_PREPROCESSOR_STATIC_ASSERT_H
+#endif // C_PREPROCESSOR_STATIC_ASSERT_H
