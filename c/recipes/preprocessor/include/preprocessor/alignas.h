@@ -4,9 +4,9 @@
 // Local Includes
 #include <preprocessor/stdc_version.h>
 
-#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= C_PP_STDC_VERSION_C23
+#if C_PP_STDC_VERSION_HAS_C23
     #define c_pp_alignas(expr) alignas(expr)
-#elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= C_PP_STDC_VERSION_C11
+#elif C_PP_STDC_VERSION_HAS_C11
     #define c_pp_alignas(expr) _Alignas(expr)
 #elif defined(__GNUC__)
     #define c_pp_alignas(expr) __attribute__((aligned(expr)))
