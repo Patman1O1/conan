@@ -1,18 +1,18 @@
 // ISO C Includes
 
 // ISO C++ Includes
-<<<<<<< HEAD
 #include <array>
 
 // Google Benchmark Includes
 #include <benchmark/benchmark.h>
 
 // Local Includes
-#include <containers/vector.hpp>
+#include <containers/deque.hpp>
 
-namespace containers::vector_benchmarks {
+namespace containers::deque_benchmarks {
 
-} // namespace containers::vector_benchmarks
+} // namespace containers::deque_benchmarks
+
 
 // ── Main ────────────────────────────────────────────────────────────────────
 BENCHMARK_MAIN();
