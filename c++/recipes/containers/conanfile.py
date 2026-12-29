@@ -9,7 +9,7 @@ class Containers(ConanFile):
     description = ""
 
     settings = ("os", "arch", "compiler", "build_type")
-    exports_sources = ("CMakeLists.txt", "cmake/*", "include/*", "tests/*")
+    exports_sources = ("CMakeLists.txt", "cmake/*", "include/*", "benchmarks/*", "tests/*")
 
     options = {
         "build_benchmarks": [True, False],
