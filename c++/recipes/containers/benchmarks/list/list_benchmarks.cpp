@@ -3,8 +3,8 @@
 // ISO C++ Includes
 
 // Local Includes
-#include "containers/forward_list.hpp"
+#include "containers/list.hpp"
 
-namespace containers::forward_list_benchmarks {
+namespace containers::list_benchmarks {
 
-} // namespace containers::forward_list_benchmarks
+} // namespace containers::list_benchmarks
