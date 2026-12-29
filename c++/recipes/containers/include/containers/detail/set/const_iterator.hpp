@@ -1,5 +1,5 @@
-#ifndef CONTAINERS_DETAIL_FORWARD_LIST_CONST_ITERATOR_HPP
-#define CONTAINERS_DETAIL_FORWARD_LIST_CONST_ITERATOR_HPP
+#ifndef CONTAINERS_DETAIL_SET_CONST_ITERATOR_HPP
+#define CONTAINERS_DETAIL_SET_CONST_ITERATOR_HPP
 
 // ISO C Includes
 #include <cstddef>
@@ -12,18 +12,21 @@
 #include <stdexcept>
 
 // Local Includes
-#include "containers/detail/forward_list/iterator.hpp"
-#include "containers/detail/forward_list/node.hpp"
-#include "containers/detail/forward_list/node_base.hpp"
+#include "containers/detail/set/node.hpp"
+#include "containers/detail/set/node_base.hpp"
 
 namespace containers {
-    // ── `class forward_list` Forward Declaration ────────────────────────────
-    template<typename, typename>
-    class forward_list;
+    // ── `class set` Forward Declaration ─────────────────────────────────────
+    template<typename, typename, typename>
+    class set;
 } // namespace containers
 
-namespace containers::detail::forward_list {
+namespace containers::detail::set {
     // ── `class const_iterator` Definition ───────────────────────────────────
+    // A set's only iterator type. Changing an element could put it out of
+    // order, so there is no iterator that allows it. It doesn't depend on the
+    // set's comparator, so it stays valid when `merge` moves its element to
+    // a set with another one.
     template<typename T, typename Allocator = std::allocator<T>>
     class const_iterator {
     public:
@@ -40,16 +43,17 @@ namespace containers::detail::forward_list {
 
         using pointer = typename ator_traits::const_pointer;
 
-        using iterator_category = std::forward_iterator_tag;
+        using iterator_category = std::bidirectional_iterator_tag;
 
-        using iterator_concept = std::forward_iterator_tag;
+        using iterator_concept = std::bidirectional_iterator_tag;
 
     private:
         // ── Friends ─────────────────────────────────────────────────────────
-        friend class containers::forward_list<value_type, allocator_type>;
+        template<typename, typename, typename>
+        friend class containers::set;
 
         // ── Fields ──────────────────────────────────────────────────────────
-        // Not const, so forward_list can modify the list at this position
+        // Not const, so a set can modify itself at this position
         node_base* node_;
 
         // ── Constructor (Private) ───────────────────────────────────────────
@@ -61,11 +65,6 @@ namespace containers::detail::forward_list {
         // ── Constructors (Public) ───────────────────────────────────────────
         constexpr const_iterator() noexcept : node_(nullptr) {}
 
-        // Intentionally implicit: iterator -> const_iterator
-        constexpr const_iterator(
-            const iterator<value_type, allocator_type>& other
-        ) noexcept : node_(other.node_) {}
-
         // ── Operators ───────────────────────────────────────────────────────
         [[nodiscard]]
         constexpr auto operator==(
@@ -73,8 +72,8 @@ namespace containers::detail::forward_list {
         ) const noexcept -> bool = default;
 
         constexpr auto operator++() noexcept -> const_iterator& {
-            if (this->node_ != nullptr) {
-                this->node_ = this->node_->next;
+            if (this->has_value()) {
+                this->node_ = this->node_->next();
             }
             return *this;
         }
@@ -82,6 +81,24 @@ namespace containers::detail::forward_list {
         constexpr auto operator++(int) noexcept -> const_iterator {
             const_iterator tmp = *this;
             ++*this;
+            return tmp;
+        }
+
+        constexpr auto operator--() noexcept -> const_iterator& {
+            if (this->node_ == nullptr) {
+                return *this;
+            }
+
+            node_base* const previous = this->node_->prev();
+            if (previous != nullptr) {
+                this->node_ = previous;
+            }
+            return *this;
+        }
+
+        constexpr auto operator--(int) noexcept -> const_iterator {
+            const_iterator tmp = *this;
+            --*this;
             return tmp;
         }
 
@@ -96,9 +113,11 @@ namespace containers::detail::forward_list {
         }
 
         // ── Methods ─────────────────────────────────────────────────────────
+        // Whether this refers to an element. Only the end of a set has a node
+        // with no parent.
         [[nodiscard]]
         constexpr auto has_value() const noexcept -> bool {
-            return this->node_ != nullptr;
+            return this->node_ != nullptr && this->node_->has_parent();
         }
 
         [[nodiscard]]
@@ -135,6 +154,6 @@ namespace containers::detail::forward_list {
             return current;
         }
     };
-} // namespace containers::detail::forward_list
+} // namespace containers::detail::set
 
-#endif // #ifndef CONTAINERS_DETAIL_FORWARD_LIST_CONST_ITERATOR_HPP
+#endif // #ifndef CONTAINERS_DETAIL_SET_CONST_ITERATOR_HPP
