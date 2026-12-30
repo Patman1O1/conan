@@ -1,55 +1,48 @@
 """Overrides the built-in `conan run`, adding subcommands to it."""
+from __future__ import annotations
+
+import json
 import os
+import re
 import shlex
 import subprocess
-import sys
 from pathlib import Path
+from typing import Any, Callable
 
+from conan.api.conan_api import ConanAPI
 from conan.api.output import ConanOutput
-from conan.cli.command import ConanCommand, conan_subcommand
+from conan.cli.command import ConanArgumentParser, ConanCommand, conan_subcommand
 from conan.cli.commands.run import run as builtin_run
 from conan.errors import ConanException
-
-VENDOR_DIR = Path(__file__).resolve().parent / "_vendor"
-
-
-def _import_cmake_file_api():
-    # Lazy, so a broken install only affects this subcommand, not `conan run`
-    if str(VENDOR_DIR) not in sys.path:
-        sys.path.append(str(VENDOR_DIR))
-    try:
-        import cmake_file_api
-    except ImportError as e:
-        raise ConanException(
-            f"cannot import cmake_file_api ({e}). Reinstall this extension, or run:\n"
-            f'  "{sys.executable}" -m pip install cmake-file-api')
-    return cmake_file_api
 
 
 class RunCommand(ConanCommand):
     """Handles registered subcommands; everything else goes to the built-in."""
 
-    def run(self, conan_api, *args):
+    def run(self, conan_api: ConanAPI, *args: list[str]) -> None:
         argv = args[0]
         if argv and argv[0] in self._subcommands:
-            return super().run(conan_api, *args)
+            super().run(conan_api, *args)
+            return
         if argv and argv[0] in ("-h", "--help"):
             ConanOutput().info("Extra subcommands: " + ", ".join(self._subcommands))
-        return builtin_run.run(conan_api, *args)
+        builtin_run.run(conan_api, *args)
 
 
-def _run(conan_api, parser, *args):
+def run_command(group: str | None = None) -> Callable[[Callable[..., Any]], RunCommand]:
+    return lambda f: RunCommand(f, group=group)
+
+
+@run_command(group="Consumer")
+def run(conan_api: ConanAPI, parser: ConanArgumentParser, *args: list[str]) -> None:
     """
     Run a command, or a CMake target, in the Conan environment.
     """
 
 
-_run.__name__ = "run"  # ConanCommand takes the command name from here
-run = RunCommand(_run, group="Consumer")
-
-
 @conan_subcommand()
-def run_target(conan_api, parser, subparser, *args):
+def run_target(conan_api: ConanAPI, parser: ConanArgumentParser,
+               subparser: ConanArgumentParser, *args: list[str]) -> None:
     """
     Run a CMake executable target by name.
     """
@@ -60,45 +53,95 @@ def run_target(conan_api, parser, subparser, *args):
 
     # Everything after "--" belongs to the program being run
     argv = list(args[0])
-    program_args = []
+    program_args: list[str] = []
     if "--" in argv:
         i = argv.index("--")
         argv, program_args = argv[:i], argv[i + 1:]
     opts = parser.parse_args(argv)
 
-    exe = _find_executable(Path(opts.build_dir).resolve(), opts.target, opts.config)
-    command = [str(exe), *program_args]
-    command = subprocess.list2cmdline(command) if os.name == "nt" else shlex.join(command)
+    build_dir = Path(opts.build_dir).resolve()
+    configurations = _load_configurations(build_dir)
+    configuration = _select_configuration(configurations, opts.config)
+    exe = _find_executable(build_dir, configuration, opts.target)
+
+    full_argv = [str(exe), *program_args]
+    command = subprocess.list2cmdline(full_argv) if os.name == "nt" else shlex.join(full_argv)
     builtin_run.run(conan_api, [opts.path, command, "--context=host"])
 
 
-def _find_executable(build_dir, name, config):
-    cfa = _import_cmake_file_api()
+# --- Part 1: CMake file API -------------------------------------------------
+
+def _api_dir(build_dir: Path) -> Path:
+    return build_dir / ".cmake" / "api" / "v1"
+
+
+def _read_reply(build_dir: Path, filename: str) -> dict[str, Any]:
+    """Read one of the JSON files that CMake wrote."""
+    return json.loads((_api_dir(build_dir) / "reply" / filename).read_text(encoding="utf-8"))
+
+
+def _load_configurations(build_dir: Path) -> list[dict[str, Any]]:
+    """Return CMake's build configurations, asking CMake for them if needed."""
     if not (build_dir / "CMakeCache.txt").is_file():
         raise ConanException(f"'{build_dir}' is not a configured CMake build directory")
 
-    project = cfa.CMakeProject(build_dir)
-    api = project.cmake_file_api
-    kind = cfa.ObjectKind.CODEMODEL
-    model = api.inspect(kind, 2) if api.find_index_path() else None
+    model = _read_codemodel(build_dir)
     if model is None:  # nobody has asked CMake for this data yet
-        api.instrument(kind, 2)
-        project.reconfigure(quiet=True)
-        model = api.inspect(kind, 2)
+        _request_codemodel(build_dir)
+        model = _read_codemodel(build_dir)
     if model is None:
-        raise ConanException("CMake did not produce a codemodel reply")
+        raise ConanException("CMake did not produce a codemodel reply (needs CMake 3.14+)")
+    return model["configurations"]
 
-    configs = {c.name: c for c in model.configurations}
-    if config is None and len(configs) == 1:
-        config = next(iter(configs))
-    if config not in configs:
-        raise ConanException(f"Pass --config with one of: {', '.join(configs)}")
 
-    exes = {t.name: t.target for t in configs[config].targets
-            if t.target.type.value == "EXECUTABLE"}
+def _read_codemodel(build_dir: Path) -> dict[str, Any] | None:
+    """Return CMake's codemodel, or None if CMake hasn't written one."""
+    indexes = sorted((_api_dir(build_dir) / "reply").glob("index-*.json"))
+    if not indexes:
+        return None
+    # CMake's docs: the index whose name sorts last is the current one
+    entry = _read_reply(build_dir, indexes[-1].name)["reply"].get("codemodel-v2", {})
+    return _read_reply(build_dir, entry["jsonFile"]) if "jsonFile" in entry else None
+
+
+def _request_codemodel(build_dir: Path) -> None:
+    """Ask CMake for the codemodel, then reconfigure so that it writes one."""
+    query_dir = _api_dir(build_dir) / "query"
+    query_dir.mkdir(parents=True, exist_ok=True)
+    (query_dir / "codemodel-v2").touch()
+
+    # Use the same cmake that configured this build directory
+    cache = (build_dir / "CMakeCache.txt").read_text(encoding="utf-8", errors="replace")
+    match = re.search(r"^CMAKE_COMMAND:\w+=(.+)$", cache, re.MULTILINE)
+    cmake = match.group(1) if match else "cmake"
+    result = subprocess.run([cmake, str(build_dir)], capture_output=True, text=True)
+    if result.returncode != 0:
+        raise ConanException(f"CMake failed to reconfigure '{build_dir}':\n{result.stderr}")
+
+
+# --- Part 2: configurations -------------------------------------------------
+
+def _select_configuration(configurations: list[dict[str, Any]],
+                          name: str | None) -> dict[str, Any]:
+    """Return the named configuration, or the only one if no name is given."""
+    if name is None and len(configurations) == 1:
+        return configurations[0]
+    by_name = {c["name"]: c for c in configurations}
+    if name not in by_name:
+        raise ConanException(f"Pass --config with one of: {', '.join(by_name)}")
+    return by_name[name]
+
+
+# --- Part 3: targets --------------------------------------------------------
+
+def _find_executable(build_dir: Path, configuration: dict[str, Any], name: str) -> Path:
+    """Return the path of the named executable target."""
+    # Each target's details are in a separate file
+    targets = [_read_reply(build_dir, t["jsonFile"]) for t in configuration["targets"]]
+    exes = {t["name"]: t for t in targets if t["type"] == "EXECUTABLE"}
     if name not in exes:
         raise ConanException(f"No executable target '{name}'. Available: {', '.join(exes)}")
-    exe = build_dir / exes[name].artifacts[0]
+    exe = build_dir / exes[name]["artifacts"][0]["path"]
     if not exe.is_file():
         raise ConanException(f"'{exe}' does not exist; build target '{name}' first")
     return exe
