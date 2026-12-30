@@ -222,19 +222,33 @@ namespace containers {
             }
         }
 
-        // The capacity to grow to so that at least `required` elements fit:
-        // double the current capacity, or `required` if that's more.
+        // The capacity to grow to so that `count` more elements fit: double
+        // the current capacity, or just enough for them if that's more.
+        // Takes the count, not the new size, which could overflow.
         [[nodiscard]]
-        constexpr auto grown_capacity(const size_type required) const
+        constexpr auto grown_capacity(const size_type count) const
             -> size_type {
             const size_type max = this->max_size();
-            if (required > max) {
+            if (count > max - this->sz) {
                 throw std::length_error("containers::vector");
             }
             if (this->cap >= max / 2) {
                 return max;
             }
-            return std::max(required, 2 * this->cap);
+            return std::max(this->sz + count, 2 * this->cap);
+        }
+
+        // Gives a vector with no buffer one of exactly `n` slots, and fills
+        // it with elements made by `make(p)`. Never moves an element, so
+        // they don't have to be movable.
+        template<typename Make>
+        constexpr void initialize_with(const size_type n, Make&& make) {
+            if (n != 0) {
+                this->buffer = this->allocate(n);
+                this->cap = n;
+                this->construct_n(this->raw(), n, make);
+                this->sz = n;
+            }
         }
 
         // Moves the elements into a new buffer of `new_cap` slots, with
@@ -290,6 +304,54 @@ namespace containers {
             this->cap = new_cap;
         }
 
+        // Fills a vector with no buffer from `[first, last)`. Never assigns
+        // to an element, so they don't have to be assignable.
+        template<typename It, typename Sent>
+        constexpr void initialize_from(It first, const Sent last) {
+            if constexpr (std::forward_iterator<It>) {
+                const auto n = static_cast<size_type>(
+                    std::ranges::distance(first, last)
+                );
+                this->initialize_with(n, [&](value_type* const p) {
+                    this->construct(p, *first);
+                    ++first;
+                });
+            } else {
+                this->append_from(std::move(first), last);
+            }
+        }
+
+        // Adds the elements of `[first, last)` at the end, without assigning
+        // to any element. If anything throws, the elements are unchanged.
+        template<typename It, typename Sent>
+        constexpr void append_from(It first, const Sent last) {
+            if constexpr (std::forward_iterator<It>) {
+                const auto n = static_cast<size_type>(
+                    std::ranges::distance(first, last)
+                );
+                this->resize_with(this->sz + n, [&](value_type* const p) {
+                    this->construct(p, *first);
+                    ++first;
+                });
+            } else {
+                // The length isn't known, so append one at a time. If one
+                // throws, remove the appended ones.
+                const size_type old_sz = this->sz;
+                try {
+                    for (; first != last; ++first) {
+                        this->emplace_back(*first);
+                    }
+                } catch (...) {
+                    this->destroy(
+                        this->raw() + old_sz,
+                        this->raw() + this->sz
+                    );
+                    this->sz = old_sz;
+                    throw;
+                }
+            }
+        }
+
         // Inserts the elements of `[first, last)` before element `pos`.
         template<typename It, typename Sent>
         constexpr void insert_from(
@@ -314,7 +376,7 @@ namespace containers {
 
                 if (n > this->cap - this->sz) {
                     this->reallocate_with(
-                        this->grown_capacity(this->sz + n),
+                        this->grown_capacity(n),
                         pos,
                         n,
                         make
@@ -331,21 +393,9 @@ namespace containers {
                     this->end()
                 );
             } else {
-                // The length isn't known, so append one at a time, then
-                // rotate into place. If one throws, remove the appended ones.
+                // The length isn't known, so append, then rotate into place.
                 const size_type old_sz = this->sz;
-                try {
-                    for (; first != last; ++first) {
-                        this->emplace_back(*first);
-                    }
-                } catch (...) {
-                    this->destroy(
-                        this->raw() + old_sz,
-                        this->raw() + this->sz
-                    );
-                    this->sz = old_sz;
-                    throw;
-                }
+                this->append_from(std::move(first), last);
                 std::rotate(
                     this->begin() + pos,
                     this->begin() + old_sz,
@@ -437,7 +487,7 @@ namespace containers {
             const size_type count = n - this->sz;
             if (n > this->cap) {
                 this->reallocate_with(
-                    this->grown_capacity(n),
+                    this->grown_capacity(count),
                     this->sz,
                     count,
                     [&](value_type* const where) {
@@ -464,7 +514,9 @@ namespace containers {
             const size_type n,
             const allocator_type& alloc = allocator_type()
         ) : vector(alloc) {
-            this->resize(n);
+            this->initialize_with(n, [&](value_type* const p) {
+                this->construct(p);
+            });
         }
 
         // `n` copies of `value`.
@@ -473,7 +525,9 @@ namespace containers {
             const value_type& value,
             const allocator_type& alloc = allocator_type()
         ) : vector(alloc) {
-            this->resize(n, value);
+            this->initialize_with(n, [&](value_type* const p) {
+                this->construct(p, value);
+            });
         }
 
         template<std::input_iterator InputIt>
@@ -482,7 +536,7 @@ namespace containers {
             InputIt last,
             const allocator_type& alloc = allocator_type()
         ) : vector(alloc) {
-            this->assign_from(std::move(first), std::move(last));
+            this->initialize_from(std::move(first), std::move(last));
         }
 
         template<detail::vector::container_compatible_range<T> R>
@@ -499,7 +553,7 @@ namespace containers {
                     static_cast<size_type>(std::ranges::size(range))
                 );
             }
-            this->assign_from(
+            this->initialize_from(
                 std::ranges::begin(range),
                 std::ranges::end(range)
             );
@@ -509,7 +563,7 @@ namespace containers {
             const std::initializer_list<value_type> values,
             const allocator_type& alloc = allocator_type()
         ) : vector(alloc) {
-            this->assign_from(values.begin(), values.end());
+            this->initialize_from(values.begin(), values.end());
         }
 
         constexpr vector(const vector& other)
@@ -524,7 +578,7 @@ namespace containers {
             const vector& other,
             const std::type_identity_t<allocator_type>& alloc
         ) : vector(alloc) {
-            this->assign_from(other.begin(), other.end());
+            this->initialize_from(other.begin(), other.end());
         }
 
         constexpr vector(vector&& other) noexcept
@@ -545,7 +599,7 @@ namespace containers {
             ) {
                 this->steal(other);
             } else {
-                this->assign_from(
+                this->initialize_from(
                     std::make_move_iterator(other.begin()),
                     std::make_move_iterator(other.end())
                 );
@@ -860,7 +914,7 @@ namespace containers {
 
             if (n > this->cap - this->sz) {
                 this->reallocate_with(
-                    this->grown_capacity(this->sz + n),
+                    this->grown_capacity(n),
                     pos,
                     n,
                     [&](value_type* const where) {
@@ -926,7 +980,7 @@ namespace containers {
 
             if (this->sz == this->cap) {
                 this->reallocate_with(
-                    this->grown_capacity(this->sz + 1),
+                    this->grown_capacity(1),
                     pos,
                     1,
                     [&](value_type* const where) {
@@ -960,7 +1014,7 @@ namespace containers {
         constexpr auto emplace_back(Args&&... args) -> reference {
             if (this->sz == this->cap) {
                 this->reallocate_with(
-                    this->grown_capacity(this->sz + 1),
+                    this->grown_capacity(1),
                     this->sz,
                     1,
                     [&](value_type* const where) {
@@ -987,8 +1041,7 @@ namespace containers {
 
         template<detail::vector::container_compatible_range<T> R>
         constexpr void append_range(R&& range) {
-            this->insert_from(
-                this->sz,
+            this->append_from(
                 std::ranges::begin(range),
                 std::ranges::end(range)
             );
