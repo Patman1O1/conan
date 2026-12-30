@@ -1,0 +1,8 @@
+[
+{
+  "directory": "/home/user/conan/c/recipes/ctmpl/test_package/build/gcc-13-x86_64-gnu17-release/src",
+  "command": "/usr/bin/cc  -isystem /tmp/ch/p/b/ctmpl71c2318437d0f/p/include -m64 -O3 -DNDEBUG -std=c2x -fvisibility=hidden -o CMakeFiles/test_package.dir/main.c.o -c /home/user/conan/c/recipes/ctmpl/test_package/src/main.c",
+  "file": "/home/user/conan/c/recipes/ctmpl/test_package/src/main.c",
+  "output": "src/CMakeFiles/test_package.dir/main.c.o"
+}
+]

@@ -1,0 +1,1 @@
+/usr/bin/cc -m64 -O3 -DNDEBUG -m64 -Wl,--dependency-file=CMakeFiles/test_package.dir/link.d CMakeFiles/test_package.dir/main.c.o -o ../bin/test_package

@@ -1,0 +1,8 @@
+{
+	"InstallScripts" : 
+	[
+		"/home/user/conan/c/recipes/ctmpl/test_package/build/gcc-13-x86_64-gnu17-release/cmake_install.cmake",
+		"/home/user/conan/c/recipes/ctmpl/test_package/build/gcc-13-x86_64-gnu17-release/src/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

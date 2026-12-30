@@ -1,0 +1,103 @@
+{
+	"configurations" : 
+	[
+		{
+			"abstractTargets" : 
+			[
+				{
+					"directoryIndex" : 0,
+					"id" : "ctmpl::ctmpl::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-ctmpl__ctmpl-Release-7d5e2e65e04cf5f845f5.json",
+					"name" : "ctmpl::ctmpl",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "ctmpl_DEPS_TARGET::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-ctmpl_DEPS_TARGET-Release-f6b6f8295c36e5333734.json",
+					"name" : "ctmpl_DEPS_TARGET",
+					"projectIndex" : 0
+				}
+			],
+			"directories" : 
+			[
+				{
+					"abstractTargetIndexes" : 
+					[
+						0,
+						1
+					],
+					"build" : ".",
+					"childIndexes" : 
+					[
+						1
+					],
+					"jsonFile" : "directory-.-Release-c0864588125d49672f2a.json",
+					"minimumCMakeVersion" : 
+					{
+						"string" : "4.3.0"
+					},
+					"projectIndex" : 0,
+					"source" : "."
+				},
+				{
+					"build" : "src",
+					"jsonFile" : "directory-src-Release-9b942d34cbe6ad4e8f8f.json",
+					"minimumCMakeVersion" : 
+					{
+						"string" : "4.3.0"
+					},
+					"parentIndex" : 0,
+					"projectIndex" : 0,
+					"source" : "src",
+					"targetIndexes" : 
+					[
+						0
+					]
+				}
+			],
+			"name" : "Release",
+			"projects" : 
+			[
+				{
+					"abstractTargetIndexes" : 
+					[
+						0,
+						1
+					],
+					"directoryIndexes" : 
+					[
+						0,
+						1
+					],
+					"name" : "test_package",
+					"targetIndexes" : 
+					[
+						0
+					]
+				}
+			],
+			"targets" : 
+			[
+				{
+					"directoryIndex" : 1,
+					"id" : "test_package::@145eef247bfb46b6828c",
+					"jsonFile" : "target-test_package-Release-b715da81ea69cf341e36.json",
+					"name" : "test_package",
+					"projectIndex" : 0
+				}
+			]
+		}
+	],
+	"kind" : "codemodel",
+	"paths" : 
+	{
+		"build" : "/home/user/conan/c/recipes/ctmpl/test_package/build/gcc-13-x86_64-gnu17-release",
+		"source" : "/home/user/conan/c/recipes/ctmpl/test_package"
+	},
+	"version" : 
+	{
+		"major" : 2,
+		"minor" : 12
+	}
+}

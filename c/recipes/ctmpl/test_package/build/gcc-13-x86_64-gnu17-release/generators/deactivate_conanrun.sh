@@ -1,0 +1,1 @@
+. "/home/user/conan/c/recipes/ctmpl/test_package/build/gcc-13-x86_64-gnu17-release/generators/deactivate_conanrunenv-release-x86_64.sh"
