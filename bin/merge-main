@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Merge main's changes into the files that every other branch already has.
+
+usage: merge_from_main.py                     show what would change
+       merge_from_main.py --push              commit to each branch and push
+       merge_from_main.py 'dev/c++/*'         only branches matching a pattern
+       merge_from_main.py --keep-branch       where both sides changed the same
+                                              lines, keep the branch's version
+
+Files that exist only on the branch are kept, files that exist only on main are
+not added, and files deleted from main stay on the branch. Files listed in EXCLUDE
+below are left alone. A branch with a
+conflict is skipped completely, unless --keep-branch is given.
+
+Nothing is checked out, so your working copy is left alone. The new commits are
+ordinary commits, not merge commits: a merge commit would make git think the
+branch had deleted main's other files, and merging the branch back into main
+would then really delete them.
+"""
+import argparse
+import fnmatch
+import os
+import subprocess
+import sys
+import tempfile
+
+REMOTE = "origin"
+SOURCE = "main"
+PREFIX = f"refs/remotes/{REMOTE}/"
+# Never touched: on main these list every container's folder, but a dev branch only
+# has its own, so CMake would fail on the missing ones.
+EXCLUDE = [
+    "c++/recipes/containers/tests/CMakeLists.txt",
+    "c++/recipes/containers/benchmarks/CMakeLists.txt",
+]
+TRAILER = "Merged-from-main"  # records which main commit a branch is up to date with
+
+
+def run(*args, stdin=None, env=None, check=True):
+    return subprocess.run(["git", *args], input=stdin, env=env, check=check, stdout=subprocess.PIPE)
+
+
+def git(*args, **kwargs):
+    return run(*args, **kwargs).stdout.decode("utf-8", "surrogateescape").strip()
+
+
+def files(commit):
+    """Return {path: (mode, blob)} for every file in a commit."""
+    result = {}
+    for entry in git("ls-tree", "-r", "-z", "--full-tree", commit).split("\0"):
+        if entry:
+            info, path = entry.split("\t", 1)
+            mode, _, blob = info.split()
+            result[path] = (mode, blob)
+    return result
+
+
+def past_versions(main):
+    """Return every (path, blob) that main has had, so plain copies are recognized."""
+    log = git("log", "--first-parent", "-m", "--raw", "--no-abbrev", "--no-renames", "-z", "--format=", main)
+    fields = [field for field in log.split("\0") if field]
+    return {(path, info.split()[3]) for info, path in zip(fields[::2], fields[1::2])}
+
+
+def is_ancestor(old, new):
+    return run("merge-base", "--is-ancestor", old, new, check=False).returncode == 0
+
+
+def find_base(branch, main):
+    """Return the newest main commit whose changes the branch already has."""
+    base = git("merge-base", branch, main, check=False)
+    last = git("log", "-1", f"--grep=^{TRAILER}: ", f"--format=%(trailers:key={TRAILER},valueonly)", branch)
+    if last and is_ancestor(last, main) and (not base or is_ancestor(base, last)):
+        return last
+    return base
+
+
+def merge_blobs(ours, base, theirs, keep_branch):
+    """Merge three versions of a file. Return the new blob, or None on conflict."""
+    with tempfile.TemporaryDirectory() as tmp:
+        paths = []
+        for name, blob in (("ours", ours), ("base", base), ("theirs", theirs)):
+            paths.append(os.path.join(tmp, name))
+            with open(paths[-1], "wb") as file:
+                file.write(run("cat-file", "blob", blob).stdout if blob else b"")
+        option = ["--ours"] if keep_branch else []
+        merged = subprocess.run(
+            ["git", "merge-file", "-p", "-q", *option, *paths],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        )
+    if merged.returncode == 0:
+        return git("hash-object", "-w", "--stdin", stdin=merged.stdout)
+    return ours if keep_branch else None  # binary files always end up here
+
+
+def merge_branch(branch_files, base_files, main_files, main_past, keep_branch):
+    """Return ({path: (mode, blob)} to update, [conflicting paths])."""
+    updates, conflicts = {}, []
+    for path in sorted(branch_files.keys() & main_files.keys()):
+        if any(fnmatch.fnmatchcase(path, pattern) for pattern in EXCLUDE):
+            continue
+        ours, theirs = branch_files[path], main_files[path]
+        base = base_files.get(path)
+        if ours == theirs or theirs == base:
+            continue  # nothing new on main
+        if ours == base or (ours[0] == theirs[0] and (path, ours[1]) in main_past):
+            updates[path] = theirs  # the branch has an older copy of main's file
+            continue
+        base_mode, base_blob = base or (ours[0], None)
+        mode = theirs[0] if ours[0] == base_mode else ours[0]
+        if ours[1] == theirs[1] or theirs[1] == base_blob:
+            blob = ours[1]
+        elif ours[1] == base_blob:
+            blob = theirs[1]
+        elif {ours[0], theirs[0]} <= {"100644", "100755"}:
+            blob = merge_blobs(ours[1], base_blob, theirs[1], keep_branch)
+        else:  # symlink or submodule
+            mode, blob = ours if keep_branch else (mode, None)
+        if blob is None:
+            conflicts.append(path)
+        elif (mode, blob) != ours:
+            updates[path] = (mode, blob)
+    return updates, conflicts
+
+
+def commit_updates(old, main, updates):
+    entries = "".join(f"{mode} {blob}\t{path}\0" for path, (mode, blob) in updates.items())
+    with tempfile.TemporaryDirectory() as tmp:
+        env = {**os.environ, "GIT_INDEX_FILE": os.path.join(tmp, "index")}
+        git("read-tree", old, env=env)
+        git("update-index", "-z", "--index-info", stdin=entries.encode("utf-8", "surrogateescape"), env=env)
+        tree = git("write-tree", env=env)
+    message = f"Merge changes from {SOURCE} into existing files\n\n{TRAILER}: {main}\n"
+    return git("commit-tree", tree, "-p", old, stdin=message.encode())
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=f"Merge {SOURCE}'s changes into files that other branches already have."
+    )
+    parser.add_argument("patterns", nargs="*", default=["*"], help="branches to update (default: all)")
+    parser.add_argument("--push", action="store_true", help="commit and push (default: only preview)")
+    parser.add_argument("--keep-branch", action="store_true", help="on conflict, keep the branch's lines")
+    args = parser.parse_args()
+
+    git("fetch", "--quiet", "--prune", REMOTE, f"+refs/heads/*:{PREFIX}*")
+    source = git("rev-parse", PREFIX + SOURCE)
+    main_files, main_past = files(source), past_versions(source)
+
+    refs = git("for-each-ref", "--format=%(refname)", PREFIX).splitlines()
+    branches = [ref[len(PREFIX):] for ref in refs]
+    branches = [
+        b for b in branches
+        if b not in ("HEAD", SOURCE) and any(fnmatch.fnmatchcase(b, p) for p in args.patterns)
+    ]
+
+    push_args, changed, skipped = [], 0, 0
+    for branch in branches:
+        old = git("rev-parse", PREFIX + branch)
+        base = find_base(old, source)
+        if not base:
+            skipped += 1
+            print(f"SKIPPED       {branch}: no common history with {SOURCE}")
+            continue
+        updates, conflicts = merge_branch(files(old), files(base), main_files, main_past, args.keep_branch)
+        if conflicts:
+            skipped += 1
+            print(f"CONFLICT      {branch}")
+            for path in conflicts:
+                print(f"                  {path}")
+            continue
+        if not updates:
+            print(f"up to date    {branch}")
+            continue
+        changed += 1
+        print(f"needs update  {branch}")
+        for path in updates:
+            print(f"                  {path}")
+        if args.push:
+            new = commit_updates(old, source, updates)
+            # The lease refuses the push if the branch moved since the fetch.
+            push_args += [f"--force-with-lease=refs/heads/{branch}:{old}", f"{new}:refs/heads/{branch}"]
+
+    print(f"\n{changed} of {len(branches)} branches need an update, {skipped} skipped.")
+    if changed and not args.push:
+        print("Nothing was changed. Run again with --push to update them.")
+    elif changed:
+        if subprocess.run(["git", "push", REMOTE, *push_args]).returncode:
+            sys.exit("\nSome branches were not pushed (see above). Run again to retry them.")
+        print(f"\nPushed {changed} branches. Run 'git pull' on any you have checked out locally.")
+    if skipped:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except subprocess.CalledProcessError as error:
+        sys.exit(f"error: '{' '.join(error.cmd)}' failed")
