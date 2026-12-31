@@ -288,8 +288,8 @@ namespace containers {
                 }
             }
 
-            // Then find the first difference in what is left, with the same loop
-            // as `std::array`, so that compilers vectorize it the same way.
+            // Then find the first difference in what is left, with the same
+            // loop as `std::array`, so that compilers vectorize it the same way.
             for (; i < N; ++i) {
                 const std::strong_ordering order = lhs_data[i] <=> rhs_data[i];
                 if (order != 0) {
