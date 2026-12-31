@@ -16,7 +16,7 @@
 #include <utility>
 
 // Local Includes
-#include "containers/detail/block_comparable.hpp"
+#include "containers/detail/integer_comparable.hpp"
 #include "containers/detail/inner_array.hpp"
 #include "containers/detail/synth_three_way_fn.hpp"
 
@@ -256,28 +256,40 @@ namespace containers {
         const array<T, N>& lhs,
         const array<T, N>& rhs
     ) {
-        if constexpr (detail::block_comparable<T>) {
-            // Skip equal blocks of 64 bytes first. The inner loop has no early
-            // exit, and collects differences with `^` instead of `!=`, which
-            // makes it easier for compilers to vectorize.
-            using bits_type = std::remove_cv_t<T>;
-            constexpr std::size_t block_size = 64 / sizeof(T);
+        if constexpr (detail::integer_comparable<T>) {
             const T* const lhs_data = lhs.data();
             const T* const rhs_data = rhs.data();
             std::size_t i = 0;
-            for (; i + block_size <= N; i += block_size) {
-                bits_type difference{};
-                for (std::size_t j = 0; j < block_size; ++j) {
-                    difference = static_cast<bits_type>(
-                        difference | (lhs_data[i + j] ^ rhs_data[i + j])
-                    );
+
+            // Skip equal blocks of 64 bytes first, where that is faster.
+            constexpr std::size_t block_size = 64 / sizeof(T);
+            if constexpr (detail::block_comparable<T> && N >= block_size) {
+                // Arrays often differ right at the start, so check that before
+                // reading a whole block.
+                const std::strong_ordering order = lhs_data[0] <=> rhs_data[0];
+                if (order != 0) {
+                    return order;
                 }
-                if (difference != bits_type{}) {
-                    break;
+
+                // The inner loop has no early exit, and collects differences
+                // with `^` instead of `!=`, which makes it easier for compilers
+                // to vectorize.
+                using bits_type = std::remove_cv_t<T>;
+                for (; i + block_size <= N; i += block_size) {
+                    bits_type difference{};
+                    for (std::size_t j = 0; j < block_size; ++j) {
+                        difference = static_cast<bits_type>(
+                            difference | (lhs_data[i + j] ^ rhs_data[i + j])
+                        );
+                    }
+                    if (difference != bits_type{}) {
+                        break;
+                    }
                 }
             }
 
-            // Then find the first difference in what is left.
+            // Then find the first difference in what is left, with the same loop
+            // as `std::array`, so that compilers vectorize it the same way.
             for (; i < N; ++i) {
                 const std::strong_ordering order = lhs_data[i] <=> rhs_data[i];
                 if (order != 0) {

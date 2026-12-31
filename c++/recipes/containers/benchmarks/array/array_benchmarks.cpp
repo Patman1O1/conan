@@ -142,12 +142,12 @@ namespace containers::array_benchmarks {
             count_elements(state, values);
         }
 
-        // Orders two arrays whose first elements differ.
-        template<typename Container>
-        void order_first(benchmark::State& state) {
+        // Orders two arrays whose first difference is at `Pos`.
+        template<typename Container, std::size_t Pos>
+        void order_at(benchmark::State& state) {
             Container values{};
             Container others{};
-            others[0] = typename Container::value_type{1};
+            others[Pos] = typename Container::value_type{1};
             for (auto _ : state) {
                 benchmark::DoNotOptimize(values);
                 benchmark::DoNotOptimize(others);
@@ -224,8 +224,18 @@ namespace containers::array_benchmarks {
     BENCHMARK(order<std::array<short, 1024>>);
     BENCHMARK(order<array<unsigned char, 256>>);
     BENCHMARK(order<std::array<unsigned char, 256>>);
-    BENCHMARK(order_first<array<int, 64>>);
-    BENCHMARK(order_first<std::array<int, 64>>);
+    BENCHMARK(order_at<array<int, 64>, 0>);
+    BENCHMARK(order_at<std::array<int, 64>, 0>);
+    BENCHMARK(order_at<array<int, 64>, 1>);
+    BENCHMARK(order_at<std::array<int, 64>, 1>);
+    BENCHMARK(order_at<array<int, 64>, 40>);
+    BENCHMARK(order_at<std::array<int, 64>, 40>);
+    BENCHMARK(order_at<array<short, 64>, 0>);
+    BENCHMARK(order_at<std::array<short, 64>, 0>);
+    BENCHMARK(order_at<array<short, 64>, 1>);
+    BENCHMARK(order_at<std::array<short, 64>, 1>);
+    BENCHMARK(order_at<array<short, 64>, 40>);
+    BENCHMARK(order_at<std::array<short, 64>, 40>);
 
     BENCHMARK(swap<array<int, 64>>);
     BENCHMARK(swap<std::array<int, 64>>);
