@@ -6,9 +6,11 @@
 #include <array>
 #include <compare>
 #include <concepts>
+#include <functional>
 #include <iterator>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <span>
 #include <stdexcept>
@@ -835,6 +837,164 @@ namespace containers::array_testing {
     }
 
     // ── Method Tests ────────────────────────────────────────────────────────
+    TEST_F(method_tests, unchecked_at__returns_element) {
+        int_array arr = values;
+
+        for (std::size_t i = 0; i < arr.size(); ++i) {
+            EXPECT_EQ(&arr.unchecked_at(i), &arr.values[i]) << "at " << i;
+            EXPECT_EQ(
+                &std::as_const(arr).unchecked_at(i),
+                &arr.values[i]
+            ) << "at " << i;
+        }
+
+        arr.unchecked_at(1) = 5;
+
+        EXPECT_THAT(arr, ::testing::ElementsAre(3, 5, 4, 1));
+    }
+
+    TEST_F(method_tests, unchecked_at__return_types) {
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<int_array&>().unchecked_at(0)),
+                int&
+            >
+        );
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<const int_array&>().unchecked_at(0)),
+                const int&
+            >
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, unchecked_at__is_nothrow) {
+        static_assert(noexcept(std::declval<int_array&>().unchecked_at(0)));
+        static_assert(
+            noexcept(std::declval<const int_array&>().unchecked_at(0))
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, unchecked_at__is_constexpr) {
+        static_assert(values.unchecked_at(0) == 3);
+        static_assert(values.unchecked_at(3) == 1);
+
+        constexpr int_array arr = [] {
+            int_array result = values;
+            result.unchecked_at(2) = 9;
+            return result;
+        }();
+
+        static_assert(arr == int_array{3, 1, 9, 1});
+
+        SUCCEED();
+    }
+
+#ifndef NDEBUG
+    TEST_F(method_tests, unchecked_at__asserts_in_range) {
+        int_array arr = values;
+        const int_array& const_arr = arr;
+        empty_array empty_arr;
+
+        EXPECT_DEATH(static_cast<void>(arr.unchecked_at(4)), "out of range");
+        EXPECT_DEATH(
+            static_cast<void>(const_arr.unchecked_at(4)),
+            "out of range"
+        );
+        EXPECT_DEATH(
+            static_cast<void>(empty_arr.unchecked_at(0)),
+            "out of range"
+        );
+    }
+#endif
+
+    TEST_F(method_tests, try_at__returns_element) {
+        int_array arr = values;
+
+        for (std::size_t i = 0; i < arr.size(); ++i) {
+            const auto element = arr.try_at(i);
+            const auto const_element = std::as_const(arr).try_at(i);
+
+            ASSERT_TRUE(element.has_value()) << "at " << i;
+            ASSERT_TRUE(const_element.has_value()) << "at " << i;
+            EXPECT_EQ(&element->get(), &arr.values[i]) << "at " << i;
+            EXPECT_EQ(&const_element->get(), &arr.values[i]) << "at " << i;
+        }
+    }
+
+    TEST_F(method_tests, try_at__writes_through) {
+        string_array arr{"a", "b", "c"};
+
+        const auto element = arr.try_at(1);
+        ASSERT_TRUE(element.has_value());
+        element->get() = "z";
+
+        EXPECT_THAT(arr, ::testing::ElementsAre("a", "z", "c"));
+    }
+
+    TEST_F(method_tests, try_at__does_not_copy) {
+        move_only_array arr{std::make_unique<int>(1), std::make_unique<int>(2)};
+
+        const auto element = arr.try_at(1);
+
+        ASSERT_TRUE(element.has_value());
+        EXPECT_EQ(&element->get(), &arr.values[1]);
+        EXPECT_EQ(*element->get(), 2);
+    }
+
+    TEST_F(method_tests, try_at__out_of_range_is_nullopt) {
+        constexpr std::size_t max = std::numeric_limits<std::size_t>::max();
+        int_array arr = values;
+        const int_array& const_arr = arr;
+
+        EXPECT_EQ(arr.try_at(4), std::nullopt);
+        EXPECT_EQ(arr.try_at(max), std::nullopt);
+        EXPECT_EQ(const_arr.try_at(4), std::nullopt);
+        EXPECT_EQ(const_arr.try_at(max), std::nullopt);
+    }
+
+    TEST_F(method_tests, try_at__empty_is_nullopt) {
+        empty_array arr;
+
+        EXPECT_EQ(arr.try_at(0), std::nullopt);
+        EXPECT_EQ(std::as_const(arr).try_at(0), std::nullopt);
+    }
+
+    TEST_F(method_tests, try_at__return_types) {
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<int_array&>().try_at(0)),
+                std::optional<std::reference_wrapper<int>>
+            >
+        );
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<const int_array&>().try_at(0)),
+                std::optional<std::reference_wrapper<const int>>
+            >
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, try_at__is_nothrow) {
+        static_assert(noexcept(std::declval<int_array&>().try_at(0)));
+        static_assert(noexcept(std::declval<const int_array&>().try_at(0)));
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, try_at__is_constexpr) {
+        static_assert(values.try_at(2)->get() == 4);
+        static_assert(!values.try_at(4).has_value());
+
+        SUCCEED();
+    }
+
     TEST_F(method_tests, at__returns_element) {
         int_array arr = values;
 
@@ -860,6 +1020,20 @@ namespace containers::array_testing {
             static_cast<void>(empty_array().at(0)),
             std::out_of_range
         );
+    }
+
+    TEST_F(method_tests, at__return_types) {
+        static_assert(
+            std::is_same_v<decltype(std::declval<int_array&>().at(0)), int&>
+        );
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<const int_array&>().at(0)),
+                const int&
+            >
+        );
+
+        SUCCEED();
     }
 
     TEST_F(method_tests, at__is_constexpr) {
