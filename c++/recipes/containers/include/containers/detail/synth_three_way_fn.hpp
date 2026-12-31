@@ -49,4 +49,4 @@ namespace containers::detail {
     );
 } // namespace containers::detail
 
-#endif // #ifndef CONTAINERS_DETAIL_SYNTH_THREE_WAY_FN_HPP
+#endif // CONTAINERS_DETAIL_SYNTH_THREE_WAY_FN_HPP

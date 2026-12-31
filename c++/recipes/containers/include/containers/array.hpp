@@ -281,16 +281,15 @@ namespace containers {
                 // The inner loop has no early exit, and collects differences
                 // with `^` instead of `!=`, which makes it easier for compilers
                 // to vectorize.
-                using bits_type = std::remove_cv_t<T>;
                 for (; i + block_size <= N; i += block_size) {
-                    bits_type difference{};
+                    std::remove_cv_t<T> difference{};
                     for (std::size_t j = 0; j < block_size; ++j) {
-                        difference = static_cast<bits_type>(
+                        difference = static_cast<std::remove_cv_t<T>>(
                             difference
                             | (lhs.values[i + j] ^ rhs.values[i + j])
                         );
                     }
-                    if (difference != bits_type{}) {
+                    if (difference != std::remove_cv_t<T>{}) {
                         break;
                     }
                 }
@@ -316,11 +315,10 @@ namespace containers {
     // ── Functions ───────────────────────────────────────────────────────────
     template<typename T, std::size_t N>
     requires (N == 0 || std::is_swappable_v<T>)
-    constexpr void swap(array<T, N>& lhs, array<T, N>& rhs) noexcept(
-        noexcept(lhs.swap(rhs))
-    ) {
-        lhs.swap(rhs);
-    }
+    constexpr void swap(
+        array<T, N>& lhs,
+        array<T, N>& rhs
+    ) noexcept(noexcept(lhs.swap(rhs))) { lhs.swap(rhs); }
 
     template<std::size_t I, typename T, std::size_t N>
     [[nodiscard]]
