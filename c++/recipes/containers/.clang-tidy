@@ -2,16 +2,16 @@
 Checks:
   -*,
   bugprone-*,
-  -bugprone-easily-swappable-parameters
+  -bugprone-easily-swappable-parameters,
   clang-diagnostic-*,
   -clang-diagnostic-unused-command-line-argument,
   google-*,
   -google-runtime-references,
   misc-*,
-  -misc-noexcept*,
-  -misc-unused-parameters,
   -misc-const-correctness,
   -misc-include-cleaner,
+  -misc-noexcept*,
+  -misc-unused-parameters,
   modernize-*,
   -modernize-avoid-c-arrays,
   -modernize-deprecated-headers,
@@ -28,8 +28,11 @@ Checks:
   -readability-implicit-bool-conversion,
   -readability-isolate-declaration,
   -readability-magic-numbers,
-  -readability-qualified-auto,
-  -readability-uppercase-literal-suffix,
-  -readability-identifier-length,
   -readability-named-parameter,
+  -readability-qualified-auto,
+  -readability-static-accessed-through-instance,
+  -readability-trailing-comma,
+  -readability-uppercase-literal-suffix,
 FormatStyle: file
+CheckOptions:
+  misc-non-private-member-variables-in-classes.IgnorePublicMemberVariables: true
