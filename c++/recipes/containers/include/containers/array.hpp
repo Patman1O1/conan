@@ -10,7 +10,9 @@
 #include <algorithm>
 #include <compare>
 #include <concepts>
+#include <functional>
 #include <iterator>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <type_traits>
