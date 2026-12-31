@@ -4,6 +4,7 @@
 // ISO C Includes
 #include <cassert>
 #include <cstddef>
+#include <cstring>
 
 // ISO C++ Includes
 #include <algorithm>
@@ -16,8 +17,8 @@
 #include <utility>
 
 // Local Includes
-#include "containers/detail/block_comparable.hpp"
 #include "containers/detail/inner_array.hpp"
+#include "containers/detail/is_memcmp_ordered.hpp"
 #include "containers/detail/synth_three_way_fn.hpp"
 
 namespace containers {
@@ -79,11 +80,41 @@ namespace containers {
 
         // ── Methods ─────────────────────────────────────────────────────────
         [[nodiscard]]
+        constexpr auto unchecked_at(
+            const size_type pos
+        ) noexcept -> reference { return this->operator[](pos); }
+
+        [[nodiscard]]
+        constexpr auto unchecked_at(
+            const size_type pos
+        ) const noexcept -> const_reference { return this->operator[](pos); }
+
+        [[nodiscard]]
+        constexpr auto try_at(
+            const size_type pos
+        ) noexcept -> std::optional<std::reference_wrapper<value_type>> {
+            if (pos >= N) [[unlikely]] {
+                return std::nullopt;
+            }
+            return this->unchecked_at(pos);
+        }
+
+        [[nodiscard]]
+        constexpr auto try_at(
+            const size_type pos
+        ) const noexcept -> std::optional<std::reference_wrapper<const value_type>> {
+            if (pos >= N) [[unlikely]] {
+                return std::nullopt;
+            }
+            return this->unchecked_at(pos);
+        }
+
+        [[nodiscard]]
         constexpr auto at(const size_type pos) -> reference {
             if (pos >= N) [[unlikely]] {
                 throw std::out_of_range("containers::array::at");
             }
-            return this->data()[pos];
+            return this->unchecked_at(pos);
         }
 
         [[nodiscard]]
@@ -91,7 +122,7 @@ namespace containers {
             if (pos >= N) [[unlikely]] {
                 throw std::out_of_range("containers::array::at");
             }
-            return this->data()[pos];
+            return this->unchecked_at(pos);
         }
 
         [[nodiscard]]
@@ -255,54 +286,20 @@ namespace containers {
     constexpr auto operator<=>(
         const array<T, N>& lhs,
         const array<T, N>& rhs
-    ) -> detail::synth_three_way_result<T> {
-        if constexpr (detail::byte_comparable<T>) {
-            // The standard library orders these with `memcmp`.
-            return std::lexicographical_compare_three_way(
-                lhs.begin(),
-                lhs.end(),
-                rhs.begin(),
-                rhs.end()
-            );
-        } else if constexpr (N != 0) {
-            std::size_t i = 0;
-
-            // Skip equal blocks of 64 bytes first, where that is faster.
-            constexpr std::size_t block_size = detail::block_size<T>;
-            if constexpr (detail::block_comparable<T> && N >= block_size) {
-                // Arrays often differ right at the start, so check that before
-                // reading a whole block.
-                const std::strong_ordering order =
-                    lhs.values[0] <=> rhs.values[0];
-                if (order != 0) {
-                    return order;
-                }
-
-                // The inner loop has no early exit, and collects differences
-                // with `^` instead of `!=`, which makes it easier for compilers
-                // to vectorize.
-                for (; i + block_size <= N; i += block_size) {
-                    std::remove_cv_t<T> difference{};
-                    for (std::size_t j = 0; j < block_size; ++j) {
-                        difference = static_cast<std::remove_cv_t<T>>(
-                            difference
-                            | (lhs.values[i + j] ^ rhs.values[i + j])
-                        );
-                    }
-                    if (difference != std::remove_cv_t<T>{}) {
-                        break;
-                    }
+    ) -> decltype(detail::synth_three_way(
+        std::declval<const T&>(), std::declval<const T&>()
+    )) {
+        if constexpr (N > 0) {
+            if constexpr (detail::is_memcmp_ordered_v<T>) {
+                if (!std::is_constant_evaluated()) {
+                    return std::memcmp(
+                        lhs.data(), rhs.data(), N * sizeof(T)
+                    ) <=> 0;
                 }
             }
-
-            // Then find the first difference in what is left. This is written
-            // like the loop of `std::array`, so that GCC compiles both to the
-            // same code. Reading through `data()` or calling `<=>` directly
-            // gives different early exits.
-            for (; i < N; ++i) {
+            for (std::size_t i = 0; i < N; ++i) {
                 auto order = detail::synth_three_way(
-                    lhs.values[i],
-                    rhs.values[i]
+                    lhs.values[i], rhs.values[i]
                 );
                 if (order != 0) {
                     return order;
