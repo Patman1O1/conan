@@ -95,7 +95,22 @@ namespace containers::detail::circular_array {
                      start(other.start),
                      index(other.index) {}
 
+        constexpr const_iterator(const const_iterator&) = default;
+
+        constexpr const_iterator(const_iterator&&) noexcept = default;
+
+        // ── Destructor ──────────────────────────────────────────────────────
+        constexpr ~const_iterator() noexcept = default;
+
         // ── Operators ───────────────────────────────────────────────────────
+        constexpr auto operator=(
+            const const_iterator&
+        ) -> const_iterator& = default;
+
+        constexpr auto operator=(
+            const_iterator&&
+        ) noexcept -> const_iterator& = default;
+
         // Only an iterator to an element may be dereferenced.
         [[nodiscard]]
         constexpr auto operator*() const noexcept -> reference {
@@ -150,7 +165,6 @@ namespace containers::detail::circular_array {
             return *this;
         }
 
-        // ── Friend Functions ────────────────────────────────────────────────
         [[nodiscard]]
         friend constexpr auto operator+(
             const_iterator it,
