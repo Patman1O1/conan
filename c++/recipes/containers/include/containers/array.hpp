@@ -4,6 +4,7 @@
 // ISO C Includes
 #include <cassert>
 #include <cstddef>
+#include <cstring>
 
 // ISO C++ Includes
 #include <algorithm>
@@ -16,8 +17,8 @@
 #include <utility>
 
 // Local Includes
-#include "containers/detail/integer_comparable.hpp"
 #include "containers/detail/inner_array.hpp"
+#include "containers/detail/is_memcmp_ordered.hpp"
 #include "containers/detail/synth_three_way_fn.hpp"
 
 namespace containers {
@@ -248,72 +249,34 @@ namespace containers {
     // have it, and otherwise with `<`, so the result is the ordering `<=>`
     // gives, or `std::weak_ordering`.
     template<typename T, std::size_t N>
-    requires requires(const T& value) {
+requires requires(const T& value) {
         { value < value } -> std::convertible_to<bool>;
-    }
+}
     [[nodiscard]]
     constexpr auto operator<=>(
         const array<T, N>& lhs,
         const array<T, N>& rhs
-    ) {
-        if constexpr (detail::integer_comparable<T>) {
-            const T* const lhs_data = lhs.data();
-            const T* const rhs_data = rhs.data();
-            std::size_t i = 0;
-
-            // Skip equal blocks of 64 bytes first, where that is faster.
-            constexpr std::size_t block_size = 64 / sizeof(T);
-            if constexpr (detail::block_comparable<T> && N >= block_size) {
-                // Arrays often differ right at the start, so check that before
-                // reading a whole block.
-                const std::strong_ordering order = lhs_data[0] <=> rhs_data[0];
-                if (order != 0) {
-                    return order;
-                }
-
-                // The inner loop has no early exit, and collects differences
-                // with `^` instead of `!=`, which makes it easier for compilers
-                // to vectorize.
-                for (; i + block_size <= N; i += block_size) {
-                    std::remove_cv_t<T> difference{};
-                    for (std::size_t j = 0; j < block_size; ++j) {
-                        difference = static_cast<std::remove_cv_t<T>>(
-                            difference | (lhs_data[i + j] ^ rhs_data[i + j])
-                        );
-                    }
-                    if (difference != std::remove_cv_t<T>{}) {
-                        break;
-                    }
+    ) -> decltype(detail::synth_three_way(
+        std::declval<const T&>(), std::declval<const T&>()
+    )) {
+        if constexpr (N > 0) {
+            if constexpr (detail::is_memcmp_ordered_v<T>) {
+                if (!std::is_constant_evaluated()) {
+                    return std::memcmp(
+                        lhs.data(), rhs.data(), N * sizeof(T)
+                    ) <=> 0;
                 }
             }
-
-            // Then find the first difference in what is left, with the same
-            // loop as `std::array`, so compilers vectorize it the same way.
-            for (; i < N; ++i) {
-                const std::strong_ordering order = lhs_data[i] <=> rhs_data[i];
+            for (std::size_t i = 0; i < N; ++i) {
+                auto order = detail::synth_three_way(
+                    lhs.values[i], rhs.values[i]
+                );
                 if (order != 0) {
                     return order;
                 }
             }
-            return std::strong_ordering::equal;
-        } else if constexpr (std::three_way_comparable<T>) {
-            // The default comparison lets the library use `memcmp` for bytes,
-            // which it can't do through `synth_three_way`.
-            return std::lexicographical_compare_three_way(
-                lhs.begin(),
-                lhs.end(),
-                rhs.begin(),
-                rhs.end()
-            );
-        } else {
-            return std::lexicographical_compare_three_way(
-                lhs.begin(),
-                lhs.end(),
-                rhs.begin(),
-                rhs.end(),
-                detail::synth_three_way
-            );
         }
+        return std::strong_ordering::equal;
     }
 
     // ── Functions ───────────────────────────────────────────────────────────
