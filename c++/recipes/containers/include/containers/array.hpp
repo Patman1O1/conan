@@ -279,9 +279,9 @@ namespace containers {
     // have it, and otherwise with `<`, so the result is the ordering `<=>`
     // gives, or `std::weak_ordering`.
     template<typename T, std::size_t N>
-requires requires(const T& value) {
+    requires requires(const T& value) {
         { value < value } -> std::convertible_to<bool>;
-}
+    }
     [[nodiscard]]
     constexpr auto operator<=>(
         const array<T, N>& lhs,
