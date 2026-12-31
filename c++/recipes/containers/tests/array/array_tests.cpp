@@ -1,5 +1,6 @@
 // ISO C Includes
 #include <cstddef>
+#include <cstdint>
 
 // ISO C++ Includes
 #include <algorithm>
@@ -73,8 +74,8 @@ namespace containers::array_testing {
 
             [[nodiscard]]
             friend constexpr auto operator==(
-                const struct less_only& lhs,
-                const struct less_only& rhs
+                const less_only& lhs,
+                const less_only& rhs
             ) noexcept -> bool {
                 return lhs.value == rhs.value;
             }
@@ -84,6 +85,7 @@ namespace containers::array_testing {
         // Has neither `==`, `<` nor `<=>`.
         struct unordered {
             // ── Fields ──────────────────────────────────────────────────────
+            [[maybe_unused]]
             int value;
         };
 
@@ -117,18 +119,14 @@ namespace containers::array_testing {
             // ── Constructors ────────────────────────────────────────────────
             throwing_move() = default;
 
-            throwing_move(const struct throwing_move&) = default;
+            throwing_move(const throwing_move&) = default;
 
-            throwing_move(struct throwing_move&&) noexcept(false) {}
+            throwing_move(throwing_move&&) noexcept(false) {}
 
             // ── Operators ───────────────────────────────────────────────────
-            auto operator=(
-                const struct throwing_move&
-            ) -> struct throwing_move& = default;
+            auto operator=(const throwing_move&) -> throwing_move& = default;
 
-            auto operator=(
-                struct throwing_move&&
-            ) noexcept(false) -> struct throwing_move& {
+            auto operator=(throwing_move&&) noexcept(false) -> throwing_move& {
                 return *this;
             }
         };
@@ -144,8 +142,8 @@ namespace containers::array_testing {
             // ── Operators ───────────────────────────────────────────────────
             [[nodiscard]]
             friend constexpr auto operator==(
-                const struct point&,
-                const struct point&
+                const point&,
+                const point&
             ) noexcept -> bool = default;
         };
 
@@ -158,12 +156,10 @@ namespace containers::array_testing {
             // ── Constructors ────────────────────────────────────────────────
             copy_deleted() = default;
 
-            copy_deleted(const struct copy_deleted&) = delete;
+            copy_deleted(const copy_deleted&) = delete;
 
             // ── Operators ───────────────────────────────────────────────────
-            auto operator=(
-                const struct copy_deleted&
-            ) -> struct copy_deleted& = default;
+            auto operator=(const copy_deleted&) -> copy_deleted& = default;
         };
 
         // ── `struct holder` Definition ──────────────────────────────────────
@@ -231,7 +227,7 @@ namespace containers::array_testing {
             expect_orders_like_std_array<T, block_size - 1>(low, high);
             expect_orders_like_std_array<T, block_size>(low, high);
             expect_orders_like_std_array<T, block_size + 1>(low, high);
-            expect_orders_like_std_array<T, 3 * block_size + 5>(low, high);
+            expect_orders_like_std_array<T, (3 * block_size) + 5>(low, high);
         }
     } // namespace
 
@@ -335,7 +331,7 @@ namespace containers::array_testing {
     }
 
     TEST_F(layout_tests, is_structural) {
-        static_assert(holder<array<int, 2>{20, 22}>::sum == 42);
+        static_assert(holder<array{20, 22}>::sum == 42);
 
         SUCCEED();
     }
@@ -365,7 +361,7 @@ namespace containers::array_testing {
 
     TEST_F(constructor_tests, default_constructor__is_not_constructible) {
         static_assert(
-            !std::is_default_constructible_v<array<struct no_default, 2>>
+            !std::is_default_constructible_v<array<no_default, 2>>
         );
 
         SUCCEED();
@@ -380,7 +376,12 @@ namespace containers::array_testing {
     TEST_F(constructor_tests, value_initialization__zeroes_elements) {
         constexpr int_array arr{};
 
-        static_assert(std::ranges::all_of(arr, [](int x) { return x == 0; }));
+        static_assert(
+            std::ranges::all_of(
+                arr,
+                [](const int x) -> bool { return x == 0; }
+            )
+        );
 
         SUCCEED();
     }
@@ -414,10 +415,10 @@ namespace containers::array_testing {
     }
 
     TEST_F(constructor_tests, aggregate_initialization__nested_aggregates) {
-        constexpr array<struct point, 2> elided{1, 2, 3, 4};
-        constexpr array<struct point, 2> braced{{{1, 2}, {3, 4}}};
+        constexpr array<point, 2> elided{1, 2, 3, 4};
+        constexpr array<point, 2> braced{{{.x=1, .y=2}, {.x=3, .y=4}}};
 
-        static_assert(elided[1] == point{3, 4});
+        static_assert(elided[1] == point{.x=3, .y=4});
         static_assert(elided == braced);
 
         SUCCEED();
@@ -454,7 +455,7 @@ namespace containers::array_testing {
     }
 
     TEST_F(constructor_tests, aggregate_initialization__without_default) {
-        constexpr array<struct no_default, 2> arr{1, 2};
+        constexpr array<no_default, 2> arr{1, 2};
 
         static_assert(arr[0].value == 1);
         static_assert(arr[1].value == 2);
@@ -465,7 +466,7 @@ namespace containers::array_testing {
 
     TEST_F(constructor_tests, aggregate_initialization__explicit_default) {
         static_assert(
-            brace_constructible<array<struct explicit_default, 2>, int, int>
+            brace_constructible<array<explicit_default, 2>, int, int>
         );
         static_assert(
             !brace_constructible<array<struct explicit_default, 2>, int>
@@ -505,10 +506,12 @@ namespace containers::array_testing {
     }
 
     TEST_F(constructor_tests, deduction_guide__deduces_type_and_size) {
+        [[maybe_unused]]
         constexpr array arr{1, 2, 3};
 
         static_assert(std::is_same_v<decltype(arr), const array<int, 3>>);
 
+        [[maybe_unused]]
         const array strings{std::string("a"), std::string("b")};
 
         static_assert(
@@ -570,7 +573,7 @@ namespace containers::array_testing {
         static_assert(arr.empty());
         static_assert(other.size() == 0);
         static_assert(
-            std::is_default_constructible_v<array<struct no_default, 0>>
+            std::is_default_constructible_v<array<no_default, 0>>
         );
 
         SUCCEED();
@@ -675,18 +678,18 @@ namespace containers::array_testing {
         SUCCEED();
     }
 
-#ifndef NDEBUG
-    TEST_F(operator_tests, subscript__asserts_in_range) {
-        int_array arr = values;
-        std::size_t pos = 4;
+    #ifndef NDEBUG
+        TEST_F(operator_tests, subscript__asserts_in_range) {
+            int_array arr = values;
+            std::size_t pos = 4;
 
-        EXPECT_DEATH(static_cast<void>(arr[pos]), "out of range");
-        EXPECT_DEATH(
-            static_cast<void>(std::as_const(arr)[pos]),
-            "out of range"
-        );
-    }
-#endif
+            EXPECT_DEATH(static_cast<void>(arr[pos]), "out of range");
+            EXPECT_DEATH(
+                static_cast<void>(std::as_const(arr)[pos]),
+                "out of range"
+            );
+        }
+    #endif
 
     TEST_F(operator_tests, equality__true_cases) {
         static_assert(values == int_array{3, 1, 4, 1});
@@ -704,7 +707,7 @@ namespace containers::array_testing {
 
     TEST_F(operator_tests, equality__not_comparable) {
         static_assert(
-            !std::equality_comparable<array<struct unordered, 2>>
+            !std::equality_comparable<array<unordered, 2>>
         );
 
         SUCCEED();
@@ -734,7 +737,7 @@ namespace containers::array_testing {
     }
 
     TEST_F(operator_tests, three_way__weak_ordering) {
-        using less_array = array<struct less_only, 2>;
+        using less_array = array<less_only, 2>;
         constexpr less_array lhs{1, 2};
         constexpr less_array rhs{1, 3};
 
@@ -750,12 +753,12 @@ namespace containers::array_testing {
 
     TEST_F(operator_tests, three_way__partial_ordering) {
         constexpr double nan = std::numeric_limits<double>::quiet_NaN();
-        const array<double, 2> lhs{1.0, nan};
-        const array<double, 2> rhs{1.0, 2.0};
+        constexpr array lhs{1.0, nan};
+        constexpr array rhs{1.0, 2.0};
 
         EXPECT_EQ(lhs <=> rhs, std::partial_ordering::unordered);
         EXPECT_EQ(
-            (array<double, 1>{1.0} <=> array<double, 1>{2.0}),
+            (array{1.0} <=> array{2.0}),
             std::partial_ordering::less
         );
     }
@@ -770,23 +773,23 @@ namespace containers::array_testing {
 
     TEST_F(operator_tests, three_way__signed_integers) {
         expect_orders_like_std_array<signed char>(-1, 1);
-        expect_orders_like_std_array<short>(-1, 1);
+        expect_orders_like_std_array<std::int16_t>(-1, 1);
         expect_orders_like_std_array<int>(
             std::numeric_limits<int>::min(),
             std::numeric_limits<int>::max()
         );
-        expect_orders_like_std_array<long long>(-1, 1);
+        expect_orders_like_std_array<std::int64_t>(-1, 1);
     }
 
     TEST_F(operator_tests, three_way__unsigned_integers) {
         // Their low bytes order the other way round than the values do.
-        expect_orders_like_std_array<unsigned short>(0x00FF, 0x0100);
-        expect_orders_like_std_array<unsigned int>(0x00FFU, 0x0100U);
-        expect_orders_like_std_array<unsigned long long>(1, ~0ULL);
+        expect_orders_like_std_array<std::uint16_t>(0x00FF, 0x0100);
+        expect_orders_like_std_array<std::uint32_t>(0x00FFU, 0x0100U);
+        expect_orders_like_std_array<std::uint64_t>(0x1, ~0x0ULL);
     }
 
     TEST_F(operator_tests, three_way__bytes) {
-        expect_orders_like_std_array<unsigned char>(1, 0xFF);
+        expect_orders_like_std_array<std::uint8_t>(0x1, 0xFF);
         expect_orders_like_std_array<char>('a', 'b');
         expect_orders_like_std_array<std::byte>(
             std::byte{1},
@@ -827,10 +830,10 @@ namespace containers::array_testing {
 
     TEST_F(operator_tests, three_way__not_comparable) {
         static_assert(
-            !std::three_way_comparable<array<struct unordered, 2>>
+            !std::three_way_comparable<array<unordered, 2>>
         );
         static_assert(
-            !std::totally_ordered<array<struct unordered, 2>>
+            !std::totally_ordered<array<unordered, 2>>
         );
 
         SUCCEED();
@@ -894,23 +897,25 @@ namespace containers::array_testing {
         SUCCEED();
     }
 
-#ifndef NDEBUG
-    TEST_F(method_tests, unchecked_at__asserts_in_range) {
-        int_array arr = values;
-        const int_array& const_arr = arr;
-        empty_array empty_arr;
+    #ifndef NDEBUG
+        TEST_F(method_tests, unchecked_at__asserts_in_range) {
+            int_array arr = values;
+            const int_array& const_arr = arr;
+            empty_array empty_arr;
 
-        EXPECT_DEATH(static_cast<void>(arr.unchecked_at(4)), "out of range");
-        EXPECT_DEATH(
-            static_cast<void>(const_arr.unchecked_at(4)),
-            "out of range"
-        );
-        EXPECT_DEATH(
-            static_cast<void>(empty_arr.unchecked_at(0)),
-            "out of range"
-        );
-    }
-#endif
+            EXPECT_DEATH(
+                static_cast<void>(arr.unchecked_at(4)), "out of range"
+            );
+            EXPECT_DEATH(
+                static_cast<void>(const_arr.unchecked_at(4)),
+                "out of range"
+            );
+            EXPECT_DEATH(
+                static_cast<void>(empty_arr.unchecked_at(0)),
+                "out of range"
+            );
+        }
+    #endif
 
     TEST_F(method_tests, try_at__returns_element) {
         int_array arr = values;
@@ -937,7 +942,10 @@ namespace containers::array_testing {
     }
 
     TEST_F(method_tests, try_at__does_not_copy) {
-        move_only_array arr{std::make_unique<int>(1), std::make_unique<int>(2)};
+        move_only_array arr{
+            std::make_unique<int>(1),
+            std::make_unique<int>(2)
+        };
 
         const auto element = arr.try_at(1);
 
@@ -1135,21 +1143,21 @@ namespace containers::array_testing {
         SUCCEED();
     }
 
-#ifndef NDEBUG
-    TEST_F(method_tests, unchecked_front__asserts_not_empty) {
-        empty_array arr;
-        const empty_array& const_arr = arr;
+    #ifndef NDEBUG
+        TEST_F(method_tests, unchecked_front__asserts_not_empty) {
+            empty_array arr;
+            const empty_array& const_arr = arr;
 
-        EXPECT_DEATH(
-            static_cast<void>(arr.unchecked_front()),
-            "unchecked_front: empty array"
-        );
-        EXPECT_DEATH(
-            static_cast<void>(const_arr.unchecked_front()),
-            "unchecked_front: empty array"
-        );
-    }
-#endif
+            EXPECT_DEATH(
+                static_cast<void>(arr.unchecked_front()),
+                "unchecked_front: empty array"
+            );
+            EXPECT_DEATH(
+                static_cast<void>(const_arr.unchecked_front()),
+                "unchecked_front: empty array"
+            );
+        }
+    #endif
 
     TEST_F(method_tests, try_front__returns_element) {
         int_array arr = values;
@@ -1164,7 +1172,7 @@ namespace containers::array_testing {
     }
 
     TEST_F(method_tests, try_front__single_element) {
-        array<int, 1> arr{7};
+        array arr{7};
 
         const auto element = arr.try_front();
 
@@ -1183,7 +1191,10 @@ namespace containers::array_testing {
     }
 
     TEST_F(method_tests, try_front__does_not_copy) {
-        move_only_array arr{std::make_unique<int>(1), std::make_unique<int>(2)};
+        move_only_array arr{
+            std::make_unique<int>(1),
+            std::make_unique<int>(2)
+        };
 
         const auto element = arr.try_front();
 
@@ -1291,7 +1302,7 @@ namespace containers::array_testing {
     TEST_F(method_tests, unchecked_back__is_constexpr) {
         static_assert(values.unchecked_back() == 1);
 
-        constexpr int_array arr = [] {
+        constexpr int_array arr = [] -> int_array {
             int_array result = values;
             result.unchecked_back() = 9;
             return result;
@@ -1302,21 +1313,21 @@ namespace containers::array_testing {
         SUCCEED();
     }
 
-#ifndef NDEBUG
-    TEST_F(method_tests, unchecked_back__asserts_not_empty) {
-        empty_array arr;
-        const empty_array& const_arr = arr;
+    #ifndef NDEBUG
+        TEST_F(method_tests, unchecked_back__asserts_not_empty) {
+            empty_array arr;
+            const empty_array& const_arr = arr;
 
-        EXPECT_DEATH(
-            static_cast<void>(arr.unchecked_back()),
-            "unchecked_back: empty array"
-        );
-        EXPECT_DEATH(
-            static_cast<void>(const_arr.unchecked_back()),
-            "unchecked_back: empty array"
-        );
-    }
-#endif
+            EXPECT_DEATH(
+                static_cast<void>(arr.unchecked_back()),
+                "unchecked_back: empty array"
+            );
+            EXPECT_DEATH(
+                static_cast<void>(const_arr.unchecked_back()),
+                "unchecked_back: empty array"
+            );
+        }
+    #endif
 
     TEST_F(method_tests, try_back__returns_element) {
         int_array arr = values;
@@ -1331,7 +1342,7 @@ namespace containers::array_testing {
     }
 
     TEST_F(method_tests, try_back__single_element) {
-        array<int, 1> arr{7};
+        array arr{7};
 
         const auto element = arr.try_back();
 
@@ -1350,7 +1361,10 @@ namespace containers::array_testing {
     }
 
     TEST_F(method_tests, try_back__does_not_copy) {
-        move_only_array arr{std::make_unique<int>(1), std::make_unique<int>(2)};
+        move_only_array arr{
+            std::make_unique<int>(1),
+            std::make_unique<int>(2)
+        };
 
         const auto element = arr.try_back();
 
@@ -1473,15 +1487,15 @@ namespace containers::array_testing {
     }
 
     TEST_F(method_tests, rbegin_rend__reverse) {
-        const int_array arr = values;
+        constexpr int_array arr = values;
         int_array mutable_arr = values;
 
         EXPECT_THAT(
-            std::vector<int>(arr.rbegin(), arr.rend()),
+            std::vector(arr.rbegin(), arr.rend()),
             ::testing::ElementsAre(1, 4, 1, 3)
         );
         EXPECT_THAT(
-            std::vector<int>(arr.crbegin(), arr.crend()),
+            std::vector(arr.crbegin(), arr.crend()),
             ::testing::ElementsAre(1, 4, 1, 3)
         );
 
@@ -1529,7 +1543,7 @@ namespace containers::array_testing {
     }
 
     TEST_F(method_tests, fill__sets_structs) {
-        array<struct point, 5> arr{};
+        array<point, 5> arr{};
 
         arr.fill({1, 2});
 
@@ -1716,19 +1730,19 @@ namespace containers::array_testing {
 
     TEST_F(function_tests, to_array__copies_c_array) {
         constexpr int raw[] = {5, 6, 7};
-        constexpr auto arr = containers::to_array(raw);
+        constexpr auto arr = to_array(raw);
 
         static_assert(std::is_same_v<decltype(arr), const array<int, 3>>);
-        static_assert(arr == array<int, 3>{5, 6, 7});
+        static_assert(arr == array{5, 6, 7});
 
         SUCCEED();
     }
 
     TEST_F(function_tests, to_array__copies_string_literal) {
-        constexpr auto arr = containers::to_array("hi");
+        constexpr auto arr = to_array("hi");
 
         static_assert(std::is_same_v<decltype(arr), const array<char, 3>>);
-        static_assert(arr == array<char, 3>{'h', 'i', '\0'});
+        static_assert(arr == array{'h', 'i', '\0'});
 
         SUCCEED();
     }
