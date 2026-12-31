@@ -9,6 +9,7 @@
 #include <iterator>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <span>
 #include <stdexcept>
@@ -666,6 +667,176 @@ namespace containers::circular_array_testing {
     }
 
     // ── Method Tests ────────────────────────────────────────────────────────
+    TEST_F(method_tests, unchecked_at__follows_rotation) {
+        int_array arr = rotated;
+
+        for (std::size_t i = 0; i < arr.size(); ++i) {
+            EXPECT_EQ(arr.unchecked_at(i), rotated[i]) << "at " << i;
+            EXPECT_EQ(&arr.unchecked_at(i), &arr[i]) << "at " << i;
+            EXPECT_EQ(
+                &std::as_const(arr).unchecked_at(i),
+                &arr[i]
+            ) << "at " << i;
+        }
+
+        arr.unchecked_at(1) = 7;
+
+        EXPECT_THAT(to_vector(arr), ::testing::ElementsAre(2, 7, 4, 0, 1));
+    }
+
+    // Like `operator[]`, and unlike `at()` and `try_at()`.
+    TEST_F(method_tests, unchecked_at__wraps) {
+        int_array arr = rotated;
+
+        EXPECT_EQ(&arr.unchecked_at(5), &arr.front());
+        EXPECT_EQ(&arr.unchecked_at(13), &arr[3]);
+        EXPECT_EQ(&std::as_const(arr).unchecked_at(9), &arr.back());
+    }
+
+    TEST_F(method_tests, unchecked_at__return_types) {
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<int_array&>().unchecked_at(0)),
+                int&
+            >
+        );
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<const int_array&>().unchecked_at(0)),
+                const int&
+            >
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, unchecked_at__is_nothrow) {
+        static_assert(noexcept(std::declval<int_array&>().unchecked_at(0)));
+        static_assert(
+            noexcept(std::declval<const int_array&>().unchecked_at(0))
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, unchecked_at__is_constexpr) {
+        static_assert(rotated.unchecked_at(0) == 2);
+        static_assert(rotated.unchecked_at(4) == 1);
+        static_assert(rotated.unchecked_at(5) == 2);
+
+        constexpr int_array arr = [] {
+            int_array result = rotated;
+            result.unchecked_at(2) = 9;
+            return result;
+        }();
+
+        static_assert(arr == int_array{2, 3, 9, 0, 1});
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, try_at__follows_rotation) {
+        int_array arr = rotated;
+
+        for (std::size_t i = 0; i < arr.size(); ++i) {
+            const auto element = arr.try_at(i);
+            const auto const_element = std::as_const(arr).try_at(i);
+
+            ASSERT_TRUE(element.has_value()) << "at " << i;
+            ASSERT_TRUE(const_element.has_value()) << "at " << i;
+            EXPECT_EQ(element->get(), rotated[i]) << "at " << i;
+            EXPECT_EQ(&element->get(), &arr[i]) << "at " << i;
+            EXPECT_EQ(&const_element->get(), &arr[i]) << "at " << i;
+        }
+    }
+
+    TEST_F(method_tests, try_at__writes_through) {
+        string_array arr{"a", "b", "c"};
+        arr.rotate_left();
+
+        const auto element = arr.try_at(1);
+        ASSERT_TRUE(element.has_value());
+        element->get() = "z";
+
+        EXPECT_THAT(to_vector(arr), ::testing::ElementsAre("b", "z", "a"));
+    }
+
+    // The reference names the element's slot, not its position.
+    TEST_F(method_tests, try_at__keeps_element_after_rotation) {
+        int_array arr = values;
+
+        const auto element = arr.try_at(1);
+        arr.rotate_left();
+
+        ASSERT_TRUE(element.has_value());
+        EXPECT_EQ(element->get(), 1);
+        EXPECT_EQ(&element->get(), &arr[0]);
+    }
+
+    TEST_F(method_tests, try_at__does_not_copy) {
+        move_only_array arr{
+            std::make_unique<int>(1),
+            std::make_unique<int>(2)
+        };
+
+        const auto element = arr.try_at(1);
+
+        ASSERT_TRUE(element.has_value());
+        EXPECT_EQ(&element->get(), &arr[1]);
+        EXPECT_EQ(*element->get(), 2);
+    }
+
+    TEST_F(method_tests, try_at__does_not_wrap) {
+        constexpr std::size_t max = std::numeric_limits<std::size_t>::max();
+        int_array arr = rotated;
+        const int_array& const_arr = arr;
+
+        EXPECT_FALSE(arr.try_at(5).has_value());
+        EXPECT_FALSE(arr.try_at(max).has_value());
+        EXPECT_FALSE(const_arr.try_at(5).has_value());
+        EXPECT_FALSE(const_arr.try_at(max).has_value());
+    }
+
+    TEST_F(method_tests, try_at__empty_is_nullopt) {
+        empty_array arr;
+
+        EXPECT_FALSE(arr.try_at(0).has_value());
+        EXPECT_FALSE(std::as_const(arr).try_at(0).has_value());
+    }
+
+    TEST_F(method_tests, try_at__return_types) {
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<int_array&>().try_at(0)),
+                std::optional<std::reference_wrapper<int>>
+            >
+        );
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<const int_array&>().try_at(0)),
+                std::optional<std::reference_wrapper<const int>>
+            >
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, try_at__is_nothrow) {
+        static_assert(noexcept(std::declval<int_array&>().try_at(0)));
+        static_assert(
+            noexcept(std::declval<const int_array&>().try_at(0))
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, try_at__is_constexpr) {
+        static_assert(rotated.try_at(2)->get() == 4);
+        static_assert(!rotated.try_at(5).has_value());
+
+        SUCCEED();
+    }
+
     TEST_F(method_tests, at__returns_element) {
         int_array arr = rotated;
 
