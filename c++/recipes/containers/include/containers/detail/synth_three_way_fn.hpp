@@ -41,4 +41,4 @@ namespace containers::detail {
     inline constexpr synth_three_way_fn synth_three_way{};
 } // namespace containers::detail
 
-#endif // #ifndef CONTAINERS_DETAIL_SYNTH_THREE_WAY_FN_HPP
+#endif // CONTAINERS_DETAIL_SYNTH_THREE_WAY_FN_HPP

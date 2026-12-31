@@ -2,19 +2,23 @@
 #define CONTAINERS_ARRAY_HPP
 
 // ISO C Includes
+#include <cassert>
 #include <cstddef>
+#include <cstring>
 
 // ISO C++ Includes
 #include <algorithm>
 #include <compare>
 #include <concepts>
 #include <iterator>
+#include <span>
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
 
 // Local Includes
 #include "containers/detail/inner_array.hpp"
+#include "containers/detail/is_memcmp_ordered.hpp"
 #include "containers/detail/synth_three_way_fn.hpp"
 
 namespace containers {
@@ -52,6 +56,7 @@ namespace containers {
         // ── Operators ───────────────────────────────────────────────────────
         [[nodiscard]]
         constexpr auto operator[](const size_type pos) noexcept -> reference {
+            assert(pos < N && "containers::array::operator[]: out of range");
             return this->data()[pos];
         }
 
@@ -59,6 +64,7 @@ namespace containers {
         constexpr auto operator[](
             const size_type pos
         ) const noexcept -> const_reference {
+            assert(pos < N && "containers::array::operator[]: out of range");
             return this->data()[pos];
         }
 
@@ -91,21 +97,25 @@ namespace containers {
 
         [[nodiscard]]
         constexpr auto front() noexcept -> reference {
+            assert(!empty() && "containers::array::front: empty array");
             return this->data()[0];
         }
 
         [[nodiscard]]
         constexpr auto front() const noexcept -> const_reference {
+            assert(!empty() && "containers::array::front: empty array");
             return this->data()[0];
         }
 
         [[nodiscard]]
         constexpr auto back() noexcept -> reference {
+            assert(!empty() && "containers::array::back: empty array");
             return this->data()[N - 1];
         }
 
         [[nodiscard]]
         constexpr auto back() const noexcept -> const_reference {
+            assert(!empty() && "containers::array::back: empty array");
             return this->data()[N - 1];
         }
 
@@ -125,6 +135,19 @@ namespace containers {
             } else {
                 return this->values;
             }
+        }
+
+        // Views the elements as a span that keeps the size in its type, which
+        // `std::span(arr)` only does for a `std::array`.
+        [[nodiscard]]
+        constexpr auto as_span() noexcept -> std::span<value_type, N> {
+            return std::span<value_type, N>(this->data(), N);
+        }
+
+        [[nodiscard]]
+        constexpr auto as_span(
+        ) const noexcept -> std::span<const value_type, N> {
+            return std::span<const value_type, N>(this->data(), N);
         }
 
         [[nodiscard]]
@@ -184,7 +207,19 @@ namespace containers {
         }
 
         constexpr void fill(const value_type& value) {
-            std::fill_n(this->data(), N, value);
+            // GCC can't rule out that `value` aliases the array when
+            // `value_type` is a struct, so it reloads it for every element. A
+            // local copy avoids that, but stops paying off for large structs.
+            if constexpr (
+                std::is_trivially_copyable_v<value_type>
+                && std::copy_constructible<value_type>
+                && sizeof(value_type) <= 32
+            ) {
+                const value_type copy = value;
+                std::fill_n(this->data(), N, copy);
+            } else {
+                std::fill_n(this->data(), N, value);
+            }
         }
 
         constexpr void swap(array& other) noexcept(
@@ -214,31 +249,43 @@ namespace containers {
     // have it, and otherwise with `<`, so the result is the ordering `<=>`
     // gives, or `std::weak_ordering`.
     template<typename T, std::size_t N>
-    requires requires(const T& value) {
+requires requires(const T& value) {
         { value < value } -> std::convertible_to<bool>;
-    }
+}
     [[nodiscard]]
     constexpr auto operator<=>(
         const array<T, N>& lhs,
         const array<T, N>& rhs
-    ) {
-        return std::lexicographical_compare_three_way(
-            lhs.begin(),
-            lhs.end(),
-            rhs.begin(),
-            rhs.end(),
-            detail::synth_three_way
-        );
+    ) -> decltype(detail::synth_three_way(
+        std::declval<const T&>(), std::declval<const T&>()
+    )) {
+        if constexpr (N > 0) {
+            if constexpr (detail::is_memcmp_ordered_v<T>) {
+                if (!std::is_constant_evaluated()) {
+                    return std::memcmp(
+                        lhs.data(), rhs.data(), N * sizeof(T)
+                    ) <=> 0;
+                }
+            }
+            for (std::size_t i = 0; i < N; ++i) {
+                auto order = detail::synth_three_way(
+                    lhs.values[i], rhs.values[i]
+                );
+                if (order != 0) {
+                    return order;
+                }
+            }
+        }
+        return std::strong_ordering::equal;
     }
 
     // ── Functions ───────────────────────────────────────────────────────────
     template<typename T, std::size_t N>
     requires (N == 0 || std::is_swappable_v<T>)
-    constexpr void swap(array<T, N>& lhs, array<T, N>& rhs) noexcept(
-        noexcept(lhs.swap(rhs))
-    ) {
-        lhs.swap(rhs);
-    }
+    constexpr void swap(
+        array<T, N>& lhs,
+        array<T, N>& rhs
+    ) noexcept(noexcept(lhs.swap(rhs))) { lhs.swap(rhs); }
 
     template<std::size_t I, typename T, std::size_t N>
     [[nodiscard]]
@@ -302,4 +349,4 @@ struct std::tuple_element<I, containers::array<T, N>> {
     using type = T;
 };
 
-#endif // #ifndef CONTAINERS_ARRAY_HPP
+#endif // CONTAINERS_ARRAY_HPP
