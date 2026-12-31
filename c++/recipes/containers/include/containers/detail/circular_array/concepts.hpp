@@ -28,4 +28,4 @@ namespace containers::detail::circular_array {
     };
 } // namespace containers::detail::circular_array
 
-#endif // #ifndef CONTAINERS_DETAIL_CIRCULAR_ARRAY_CONCEPTS_HPP
+#endif // CONTAINERS_DETAIL_CIRCULAR_ARRAY_CONCEPTS_HPP
