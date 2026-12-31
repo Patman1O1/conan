@@ -1062,17 +1062,339 @@ namespace containers::array_testing {
         EXPECT_EQ(&arr.back(), arr.data() + 3);
     }
 
-#ifndef NDEBUG
-    TEST_F(method_tests, front_back__assert_not_empty) {
+    TEST_F(method_tests, front__throws_when_empty) {
         empty_array arr;
         const empty_array& const_arr = arr;
 
-        EXPECT_DEATH(static_cast<void>(arr.front()), "empty array");
-        EXPECT_DEATH(static_cast<void>(const_arr.front()), "empty array");
-        EXPECT_DEATH(static_cast<void>(arr.back()), "empty array");
-        EXPECT_DEATH(static_cast<void>(const_arr.back()), "empty array");
+        EXPECT_THROW(static_cast<void>(arr.front()), std::out_of_range);
+        EXPECT_THROW(static_cast<void>(const_arr.front()), std::out_of_range);
+    }
+
+    TEST_F(method_tests, front__return_types) {
+        static_assert(
+            std::is_same_v<decltype(std::declval<int_array&>().front()), int&>
+        );
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<const int_array&>().front()),
+                const int&
+            >
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, unchecked_front__returns_element) {
+        int_array arr = values;
+
+        EXPECT_EQ(&arr.unchecked_front(), &arr.values[0]);
+        EXPECT_EQ(&std::as_const(arr).unchecked_front(), &arr.values[0]);
+
+        arr.unchecked_front() = 9;
+
+        EXPECT_THAT(arr, ::testing::ElementsAre(9, 1, 4, 1));
+    }
+
+    TEST_F(method_tests, unchecked_front__return_types) {
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<int_array&>().unchecked_front()),
+                int&
+            >
+        );
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<const int_array&>().unchecked_front()),
+                const int&
+            >
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, unchecked_front__is_nothrow) {
+        static_assert(noexcept(std::declval<int_array&>().unchecked_front()));
+        static_assert(
+            noexcept(std::declval<const int_array&>().unchecked_front())
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, unchecked_front__is_constexpr) {
+        static_assert(values.unchecked_front() == 3);
+
+        constexpr int_array arr = [] {
+            int_array result = values;
+            result.unchecked_front() = 9;
+            return result;
+        }();
+
+        static_assert(arr == int_array{9, 1, 4, 1});
+
+        SUCCEED();
+    }
+
+#ifndef NDEBUG
+    TEST_F(method_tests, unchecked_front__asserts_not_empty) {
+        empty_array arr;
+        const empty_array& const_arr = arr;
+
+        EXPECT_DEATH(
+            static_cast<void>(arr.unchecked_front()),
+            "unchecked_front: empty array"
+        );
+        EXPECT_DEATH(
+            static_cast<void>(const_arr.unchecked_front()),
+            "unchecked_front: empty array"
+        );
     }
 #endif
+
+    TEST_F(method_tests, try_front__returns_element) {
+        int_array arr = values;
+
+        const auto element = arr.try_front();
+        const auto const_element = std::as_const(arr).try_front();
+
+        ASSERT_TRUE(element.has_value());
+        ASSERT_TRUE(const_element.has_value());
+        EXPECT_EQ(&element->get(), &arr.values[0]);
+        EXPECT_EQ(&const_element->get(), &arr.values[0]);
+    }
+
+    TEST_F(method_tests, try_front__single_element) {
+        array<int, 1> arr{7};
+
+        const auto element = arr.try_front();
+
+        ASSERT_TRUE(element.has_value());
+        EXPECT_EQ(&element->get(), &arr.values[0]);
+    }
+
+    TEST_F(method_tests, try_front__writes_through) {
+        string_array arr{"a", "b", "c"};
+
+        const auto element = arr.try_front();
+        ASSERT_TRUE(element.has_value());
+        element->get() = "z";
+
+        EXPECT_THAT(arr, ::testing::ElementsAre("z", "b", "c"));
+    }
+
+    TEST_F(method_tests, try_front__does_not_copy) {
+        move_only_array arr{std::make_unique<int>(1), std::make_unique<int>(2)};
+
+        const auto element = arr.try_front();
+
+        ASSERT_TRUE(element.has_value());
+        EXPECT_EQ(*element->get(), 1);
+    }
+
+    TEST_F(method_tests, try_front__empty_is_nullopt) {
+        empty_array arr;
+
+        EXPECT_EQ(arr.try_front(), std::nullopt);
+        EXPECT_EQ(std::as_const(arr).try_front(), std::nullopt);
+    }
+
+    TEST_F(method_tests, try_front__return_types) {
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<int_array&>().try_front()),
+                std::optional<std::reference_wrapper<int>>
+            >
+        );
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<const int_array&>().try_front()),
+                std::optional<std::reference_wrapper<const int>>
+            >
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, try_front__is_nothrow) {
+        static_assert(noexcept(std::declval<int_array&>().try_front()));
+        static_assert(noexcept(std::declval<const int_array&>().try_front()));
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, try_front__is_constexpr) {
+        static_assert(values.try_front()->get() == 3);
+        static_assert(!empty_array().try_front().has_value());
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, back__throws_when_empty) {
+        empty_array arr;
+        const empty_array& const_arr = arr;
+
+        EXPECT_THROW(static_cast<void>(arr.back()), std::out_of_range);
+        EXPECT_THROW(static_cast<void>(const_arr.back()), std::out_of_range);
+    }
+
+    TEST_F(method_tests, back__return_types) {
+        static_assert(
+            std::is_same_v<decltype(std::declval<int_array&>().back()), int&>
+        );
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<const int_array&>().back()),
+                const int&
+            >
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, unchecked_back__returns_element) {
+        int_array arr = values;
+
+        EXPECT_EQ(&arr.unchecked_back(), &arr.values[3]);
+        EXPECT_EQ(&std::as_const(arr).unchecked_back(), &arr.values[3]);
+
+        arr.unchecked_back() = 9;
+
+        EXPECT_THAT(arr, ::testing::ElementsAre(3, 1, 4, 9));
+    }
+
+    TEST_F(method_tests, unchecked_back__return_types) {
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<int_array&>().unchecked_back()),
+                int&
+            >
+        );
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<const int_array&>().unchecked_back()),
+                const int&
+            >
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, unchecked_back__is_nothrow) {
+        static_assert(noexcept(std::declval<int_array&>().unchecked_back()));
+        static_assert(
+            noexcept(std::declval<const int_array&>().unchecked_back())
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, unchecked_back__is_constexpr) {
+        static_assert(values.unchecked_back() == 1);
+
+        constexpr int_array arr = [] {
+            int_array result = values;
+            result.unchecked_back() = 9;
+            return result;
+        }();
+
+        static_assert(arr == int_array{3, 1, 4, 9});
+
+        SUCCEED();
+    }
+
+#ifndef NDEBUG
+    TEST_F(method_tests, unchecked_back__asserts_not_empty) {
+        empty_array arr;
+        const empty_array& const_arr = arr;
+
+        EXPECT_DEATH(
+            static_cast<void>(arr.unchecked_back()),
+            "unchecked_back: empty array"
+        );
+        EXPECT_DEATH(
+            static_cast<void>(const_arr.unchecked_back()),
+            "unchecked_back: empty array"
+        );
+    }
+#endif
+
+    TEST_F(method_tests, try_back__returns_element) {
+        int_array arr = values;
+
+        const auto element = arr.try_back();
+        const auto const_element = std::as_const(arr).try_back();
+
+        ASSERT_TRUE(element.has_value());
+        ASSERT_TRUE(const_element.has_value());
+        EXPECT_EQ(&element->get(), &arr.values[3]);
+        EXPECT_EQ(&const_element->get(), &arr.values[3]);
+    }
+
+    TEST_F(method_tests, try_back__single_element) {
+        array<int, 1> arr{7};
+
+        const auto element = arr.try_back();
+
+        ASSERT_TRUE(element.has_value());
+        EXPECT_EQ(&element->get(), &arr.values[0]);
+    }
+
+    TEST_F(method_tests, try_back__writes_through) {
+        string_array arr{"a", "b", "c"};
+
+        const auto element = arr.try_back();
+        ASSERT_TRUE(element.has_value());
+        element->get() = "z";
+
+        EXPECT_THAT(arr, ::testing::ElementsAre("a", "b", "z"));
+    }
+
+    TEST_F(method_tests, try_back__does_not_copy) {
+        move_only_array arr{std::make_unique<int>(1), std::make_unique<int>(2)};
+
+        const auto element = arr.try_back();
+
+        ASSERT_TRUE(element.has_value());
+        EXPECT_EQ(*element->get(), 2);
+    }
+
+    TEST_F(method_tests, try_back__empty_is_nullopt) {
+        empty_array arr;
+
+        EXPECT_EQ(arr.try_back(), std::nullopt);
+        EXPECT_EQ(std::as_const(arr).try_back(), std::nullopt);
+    }
+
+    TEST_F(method_tests, try_back__return_types) {
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<int_array&>().try_back()),
+                std::optional<std::reference_wrapper<int>>
+            >
+        );
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<const int_array&>().try_back()),
+                std::optional<std::reference_wrapper<const int>>
+            >
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, try_back__is_nothrow) {
+        static_assert(noexcept(std::declval<int_array&>().try_back()));
+        static_assert(noexcept(std::declval<const int_array&>().try_back()));
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, try_back__is_constexpr) {
+        static_assert(values.try_back()->get() == 1);
+        static_assert(!empty_array().try_back().has_value());
+
+        SUCCEED();
+    }
 
     TEST_F(method_tests, data__points_at_values) {
         int_array arr = values;
