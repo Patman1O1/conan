@@ -84,7 +84,18 @@ namespace containers::detail::circular_array {
         // ── Constructors (Public) ───────────────────────────────────────────
         constexpr iterator() noexcept : buffer(nullptr), start(0), index(0) {}
 
+        constexpr iterator(const iterator&) = default;
+
+        constexpr iterator(iterator&&) noexcept = default;
+
+        // ── Destructor ──────────────────────────────────────────────────────
+        constexpr ~iterator() noexcept = default;
+
         // ── Operators ───────────────────────────────────────────────────────
+        constexpr auto operator=(const iterator&) -> iterator& = default;
+
+        constexpr auto operator=(iterator&&) noexcept -> iterator& = default;
+
         // Only an iterator to an element may be dereferenced.
         [[nodiscard]]
         constexpr auto operator*() const noexcept -> reference {
@@ -139,7 +150,6 @@ namespace containers::detail::circular_array {
             return *this;
         }
 
-        // ── Friend Functions ────────────────────────────────────────────────
         [[nodiscard]]
         friend constexpr auto operator+(
             iterator it,
