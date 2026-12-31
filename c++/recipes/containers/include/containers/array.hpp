@@ -80,11 +80,41 @@ namespace containers {
 
         // ── Methods ─────────────────────────────────────────────────────────
         [[nodiscard]]
+        constexpr auto unchecked_at(
+            const size_type pos
+        ) noexcept -> reference { return this->operator[](pos); }
+
+        [[nodiscard]]
+        constexpr auto unchecked_at(
+            const size_type pos
+        ) const noexcept -> const_reference { return this->operator[](pos); }
+
+        [[nodiscard]]
+        constexpr auto try_at(
+            const size_type pos
+        ) noexcept -> std::optional<std::reference_wrapper<value_type>> {
+            if (pos >= N) [[unlikely]] {
+                return std::nullopt;
+            }
+            return this->unchecked_at(pos);
+        }
+
+        [[nodiscard]]
+        constexpr auto try_at(
+            const size_type pos
+        ) const noexcept -> std::optional<std::reference_wrapper<const value_type>> {
+            if (pos >= N) [[unlikely]] {
+                return std::nullopt;
+            }
+            return this->unchecked_at(pos);
+        }
+
+        [[nodiscard]]
         constexpr auto at(const size_type pos) -> reference {
             if (pos >= N) [[unlikely]] {
                 throw std::out_of_range("containers::array::at");
             }
-            return this->data()[pos];
+            return this->unchecked_at(pos);
         }
 
         [[nodiscard]]
@@ -92,7 +122,7 @@ namespace containers {
             if (pos >= N) [[unlikely]] {
                 throw std::out_of_range("containers::array::at");
             }
-            return this->data()[pos];
+            return this->unchecked_at(pos);
         }
 
         [[nodiscard]]
