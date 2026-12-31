@@ -19,4 +19,4 @@ namespace containers::detail {
     };
 } // namespace containers::detail
 
-#endif // #ifndef CONTAINERS_DETAIL_INNER_ARRAY_HPP
+#endif // CONTAINERS_DETAIL_INNER_ARRAY_HPP
