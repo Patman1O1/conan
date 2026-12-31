@@ -243,28 +243,28 @@ namespace containers {
     template<std::size_t I, typename T, std::size_t N>
     [[nodiscard]]
     constexpr auto get(array<T, N>& arr) noexcept -> T& {
-        static_assert(I < N, "containers::get: index out of range");
+        static_assert(I < N, "collections::get: index out of range");
         return arr[I];
     }
 
     template<std::size_t I, typename T, std::size_t N>
     [[nodiscard]]
     constexpr auto get(const array<T, N>& arr) noexcept -> const T& {
-        static_assert(I < N, "containers::get: index out of range");
+        static_assert(I < N, "collections::get: index out of range");
         return arr[I];
     }
 
     template<std::size_t I, typename T, std::size_t N>
     [[nodiscard]]
     constexpr auto get(array<T, N>&& arr) noexcept -> T&& {
-        static_assert(I < N, "containers::get: index out of range");
+        static_assert(I < N, "collections::get: index out of range");
         return std::move(arr[I]);
     }
 
     template<std::size_t I, typename T, std::size_t N>
     [[nodiscard]]
     constexpr auto get(const array<T, N>&& arr) noexcept -> const T&& {
-        static_assert(I < N, "containers::get: index out of range");
+        static_assert(I < N, "collections::get: index out of range");
         return std::move(arr[I]);
     }
 
@@ -302,4 +302,4 @@ struct std::tuple_element<I, containers::array<T, N>> {
     using type = T;
 };
 
-#endif // #ifndef CONTAINERS_ARRAY_HPP
+#endif // CONTAINERS_ARRAY_HPP
