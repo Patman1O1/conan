@@ -2,6 +2,7 @@
 #define CONTAINERS_ARRAY_HPP
 
 // ISO C Includes
+#include <cassert>
 #include <cstddef>
 
 // ISO C++ Includes
@@ -9,11 +10,13 @@
 #include <compare>
 #include <concepts>
 #include <iterator>
+#include <span>
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
 
 // Local Includes
+#include "containers/detail/block_comparable.hpp"
 #include "containers/detail/inner_array.hpp"
 #include "containers/detail/synth_three_way_fn.hpp"
 
@@ -52,6 +55,7 @@ namespace containers {
         // ── Operators ───────────────────────────────────────────────────────
         [[nodiscard]]
         constexpr auto operator[](const size_type pos) noexcept -> reference {
+            assert(pos < N && "containers::array::operator[]: out of range");
             return this->data()[pos];
         }
 
@@ -59,6 +63,7 @@ namespace containers {
         constexpr auto operator[](
             const size_type pos
         ) const noexcept -> const_reference {
+            assert(pos < N && "containers::array::operator[]: out of range");
             return this->data()[pos];
         }
 
@@ -91,21 +96,25 @@ namespace containers {
 
         [[nodiscard]]
         constexpr auto front() noexcept -> reference {
+            assert(!empty() && "containers::array::front: empty array");
             return this->data()[0];
         }
 
         [[nodiscard]]
         constexpr auto front() const noexcept -> const_reference {
+            assert(!empty() && "containers::array::front: empty array");
             return this->data()[0];
         }
 
         [[nodiscard]]
         constexpr auto back() noexcept -> reference {
+            assert(!empty() && "containers::array::back: empty array");
             return this->data()[N - 1];
         }
 
         [[nodiscard]]
         constexpr auto back() const noexcept -> const_reference {
+            assert(!empty() && "containers::array::back: empty array");
             return this->data()[N - 1];
         }
 
@@ -125,6 +134,19 @@ namespace containers {
             } else {
                 return this->values;
             }
+        }
+
+        // Views the elements as a span that keeps the size in its type, which
+        // `std::span(arr)` only does for a `std::array`.
+        [[nodiscard]]
+        constexpr auto as_span() noexcept -> std::span<value_type, N> {
+            return std::span<value_type, N>(this->data(), N);
+        }
+
+        [[nodiscard]]
+        constexpr auto as_span(
+        ) const noexcept -> std::span<const value_type, N> {
+            return std::span<const value_type, N>(this->data(), N);
         }
 
         [[nodiscard]]
@@ -184,7 +206,19 @@ namespace containers {
         }
 
         constexpr void fill(const value_type& value) {
-            std::fill_n(this->data(), N, value);
+            // GCC can't rule out that `value` aliases the array when
+            // `value_type` is a struct, so it reloads it for every element. A
+            // local copy avoids that, but stops paying off for large structs.
+            if constexpr (
+                std::is_trivially_copyable_v<value_type>
+                && std::copy_constructible<value_type>
+                && sizeof(value_type) <= 32
+            ) {
+                const value_type copy = value;
+                std::fill_n(this->data(), N, copy);
+            } else {
+                std::fill_n(this->data(), N, value);
+            }
         }
 
         constexpr void swap(array& other) noexcept(
@@ -222,13 +256,53 @@ namespace containers {
         const array<T, N>& lhs,
         const array<T, N>& rhs
     ) {
-        return std::lexicographical_compare_three_way(
-            lhs.begin(),
-            lhs.end(),
-            rhs.begin(),
-            rhs.end(),
-            detail::synth_three_way
-        );
+        if constexpr (detail::block_comparable<T>) {
+            // Skip equal blocks of 64 bytes first. The inner loop has no early
+            // exit, and collects differences with `^` instead of `!=`, which
+            // makes it easier for compilers to vectorize.
+            using bits_type = std::remove_cv_t<T>;
+            constexpr std::size_t block_size = 64 / sizeof(T);
+            const T* const lhs_data = lhs.data();
+            const T* const rhs_data = rhs.data();
+            std::size_t i = 0;
+            for (; i + block_size <= N; i += block_size) {
+                bits_type difference{};
+                for (std::size_t j = 0; j < block_size; ++j) {
+                    difference = static_cast<bits_type>(
+                        difference | (lhs_data[i + j] ^ rhs_data[i + j])
+                    );
+                }
+                if (difference != bits_type{}) {
+                    break;
+                }
+            }
+
+            // Then find the first difference in what is left.
+            for (; i < N; ++i) {
+                const std::strong_ordering order = lhs_data[i] <=> rhs_data[i];
+                if (order != 0) {
+                    return order;
+                }
+            }
+            return std::strong_ordering::equal;
+        } else if constexpr (std::three_way_comparable<T>) {
+            // The default comparison lets the library use `memcmp` for bytes,
+            // which it can't do through `synth_three_way`.
+            return std::lexicographical_compare_three_way(
+                lhs.begin(),
+                lhs.end(),
+                rhs.begin(),
+                rhs.end()
+            );
+        } else {
+            return std::lexicographical_compare_three_way(
+                lhs.begin(),
+                lhs.end(),
+                rhs.begin(),
+                rhs.end(),
+                detail::synth_three_way
+            );
+        }
     }
 
     // ── Functions ───────────────────────────────────────────────────────────
@@ -243,28 +317,28 @@ namespace containers {
     template<std::size_t I, typename T, std::size_t N>
     [[nodiscard]]
     constexpr auto get(array<T, N>& arr) noexcept -> T& {
-        static_assert(I < N, "collections::get: index out of range");
+        static_assert(I < N, "containers::get: index out of range");
         return arr[I];
     }
 
     template<std::size_t I, typename T, std::size_t N>
     [[nodiscard]]
     constexpr auto get(const array<T, N>& arr) noexcept -> const T& {
-        static_assert(I < N, "collections::get: index out of range");
+        static_assert(I < N, "containers::get: index out of range");
         return arr[I];
     }
 
     template<std::size_t I, typename T, std::size_t N>
     [[nodiscard]]
     constexpr auto get(array<T, N>&& arr) noexcept -> T&& {
-        static_assert(I < N, "collections::get: index out of range");
+        static_assert(I < N, "containers::get: index out of range");
         return std::move(arr[I]);
     }
 
     template<std::size_t I, typename T, std::size_t N>
     [[nodiscard]]
     constexpr auto get(const array<T, N>&& arr) noexcept -> const T&& {
-        static_assert(I < N, "collections::get: index out of range");
+        static_assert(I < N, "containers::get: index out of range");
         return std::move(arr[I]);
     }
 

@@ -3,12 +3,14 @@
 
 // ISO C++ Includes
 #include <algorithm>
+#include <array>
 #include <compare>
 #include <concepts>
 #include <iterator>
 #include <limits>
 #include <memory>
 #include <ranges>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -145,6 +147,23 @@ namespace containers::array_testing {
             ) noexcept -> bool = default;
         };
 
+        // ── `struct copy_deleted` Definition ────────────────────────────────
+        // Trivially copyable, but can be assigned and not copy-constructed.
+        struct copy_deleted {
+            // ── Fields ──────────────────────────────────────────────────────
+            int value = 0;
+
+            // ── Constructors ────────────────────────────────────────────────
+            copy_deleted() = default;
+
+            copy_deleted(const struct copy_deleted&) = delete;
+
+            // ── Operators ───────────────────────────────────────────────────
+            auto operator=(
+                const struct copy_deleted&
+            ) -> struct copy_deleted& = default;
+        };
+
         // ── `struct holder` Definition ──────────────────────────────────────
         // Takes an array as a template argument, which only a structural
         // type allows.
@@ -171,6 +190,47 @@ namespace containers::array_testing {
 
         // ── Constants ───────────────────────────────────────────────────────
         constexpr int_array values{3, 1, 4, 1};
+
+        // ── Helpers ─────────────────────────────────────────────────────────
+        // Checks `<=>` against `std::array` on arrays that differ at one
+        // position, for every position, and with a later difference that points
+        // the other way and must be ignored.
+        template<typename T, std::size_t N>
+        void expect_orders_like_std_array(const T low, const T high) {
+            array<T, N> lhs{};
+            array<T, N> rhs{};
+            std::array<T, N> std_lhs{};
+            std::array<T, N> std_rhs{};
+            EXPECT_TRUE((lhs <=> rhs) == 0);
+
+            for (std::size_t i = 0; i < N; ++i) {
+                lhs[i] = std_lhs[i] = low;
+                rhs[i] = std_rhs[i] = high;
+                if (i + 1 < N) {
+                    lhs[N - 1] = std_lhs[N - 1] = high;
+                    rhs[N - 1] = std_rhs[N - 1] = low;
+                }
+
+                EXPECT_EQ(lhs <=> rhs, std_lhs <=> std_rhs) << "at " << i;
+                EXPECT_EQ(rhs <=> lhs, std_rhs <=> std_lhs) << "at " << i;
+                EXPECT_TRUE(lhs < rhs) << "at " << i;
+
+                lhs[i] = rhs[i] = std_lhs[i] = std_rhs[i] = T{};
+                lhs[N - 1] = rhs[N - 1] = T{};
+                std_lhs[N - 1] = std_rhs[N - 1] = T{};
+            }
+        }
+
+        // Sizes below, at and around multiples of a 64-byte block.
+        template<typename T>
+        void expect_orders_like_std_array(const T low, const T high) {
+            constexpr std::size_t block_size = 64 / sizeof(T);
+            expect_orders_like_std_array<T, 1>(low, high);
+            expect_orders_like_std_array<T, block_size - 1>(low, high);
+            expect_orders_like_std_array<T, block_size>(low, high);
+            expect_orders_like_std_array<T, block_size + 1>(low, high);
+            expect_orders_like_std_array<T, 3 * block_size + 5>(low, high);
+        }
     } // namespace
 
     // ── Type Alias Tests ────────────────────────────────────────────────────
@@ -613,6 +673,19 @@ namespace containers::array_testing {
         SUCCEED();
     }
 
+#ifndef NDEBUG
+    TEST_F(operator_tests, subscript__asserts_in_range) {
+        int_array arr = values;
+        std::size_t pos = 4;
+
+        EXPECT_DEATH(static_cast<void>(arr[pos]), "out of range");
+        EXPECT_DEATH(
+            static_cast<void>(std::as_const(arr)[pos]),
+            "out of range"
+        );
+    }
+#endif
+
     TEST_F(operator_tests, equality__true_cases) {
         static_assert(values == int_array{3, 1, 4, 1});
         static_assert(empty_array() == empty_array());
@@ -693,6 +766,57 @@ namespace containers::array_testing {
         EXPECT_TRUE((lhs <=> lhs) == 0);
     }
 
+    TEST_F(operator_tests, three_way__signed_integers) {
+        expect_orders_like_std_array<signed char>(-1, 1);
+        expect_orders_like_std_array<short>(-1, 1);
+        expect_orders_like_std_array<int>(
+            std::numeric_limits<int>::min(),
+            std::numeric_limits<int>::max()
+        );
+        expect_orders_like_std_array<long long>(-1, 1);
+    }
+
+    TEST_F(operator_tests, three_way__unsigned_integers) {
+        // Their low bytes order the other way round than the values do.
+        expect_orders_like_std_array<unsigned short>(0x00FF, 0x0100);
+        expect_orders_like_std_array<unsigned int>(0x00FFU, 0x0100U);
+        expect_orders_like_std_array<unsigned long long>(1, ~0ULL);
+    }
+
+    TEST_F(operator_tests, three_way__bytes) {
+        expect_orders_like_std_array<unsigned char>(1, 0xFF);
+        expect_orders_like_std_array<char>('a', 'b');
+        expect_orders_like_std_array<std::byte>(
+            std::byte{1},
+            std::byte{0xFF}
+        );
+        expect_orders_like_std_array<bool>(false, true);
+    }
+
+    TEST_F(operator_tests, three_way__long_arrays_are_constexpr) {
+        constexpr array<int, 40> lhs{};
+        constexpr array<int, 40> rhs = [] {
+            array<int, 40> result{};
+            result[37] = 1;
+            return result;
+        }();
+
+        static_assert((lhs <=> lhs) == 0);
+        static_assert(lhs < rhs);
+        static_assert(rhs > lhs);
+
+        SUCCEED();
+    }
+
+    TEST_F(operator_tests, three_way__const_elements) {
+        constexpr array<const int, 2> lhs{1, 2};
+        constexpr array<const int, 2> rhs{1, 3};
+
+        static_assert(lhs < rhs);
+
+        SUCCEED();
+    }
+
     TEST_F(operator_tests, three_way__empty) {
         static_assert((empty_array() <=> empty_array()) == 0);
 
@@ -764,6 +888,18 @@ namespace containers::array_testing {
         EXPECT_EQ(&arr.back(), arr.data() + 3);
     }
 
+#ifndef NDEBUG
+    TEST_F(method_tests, front_back__assert_not_empty) {
+        empty_array arr;
+        const empty_array& const_arr = arr;
+
+        EXPECT_DEATH(static_cast<void>(arr.front()), "empty array");
+        EXPECT_DEATH(static_cast<void>(const_arr.front()), "empty array");
+        EXPECT_DEATH(static_cast<void>(arr.back()), "empty array");
+        EXPECT_DEATH(static_cast<void>(const_arr.back()), "empty array");
+    }
+#endif
+
     TEST_F(method_tests, data__points_at_values) {
         int_array arr = values;
 
@@ -776,6 +912,34 @@ namespace containers::array_testing {
 
         EXPECT_EQ(arr.data(), nullptr);
         EXPECT_EQ(std::as_const(arr).data(), nullptr);
+    }
+
+    TEST_F(method_tests, as_span__keeps_size) {
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<int_array&>().as_span()),
+                std::span<int, 4>
+            >
+        );
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<const int_array&>().as_span()),
+                std::span<const int, 4>
+            >
+        );
+        static_assert(values.as_span()[2] == 4);
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, as_span__views_elements) {
+        int_array arr = values;
+
+        arr.as_span()[1] = 5;
+
+        EXPECT_EQ(arr[1], 5);
+        EXPECT_EQ(arr.as_span().data(), arr.data());
+        EXPECT_TRUE(empty_array().as_span().empty());
     }
 
     TEST_F(method_tests, begin_end__span_elements) {
@@ -866,6 +1030,34 @@ namespace containers::array_testing {
         arr.fill("z");
 
         EXPECT_THAT(arr, ::testing::Each("z"));
+    }
+
+    TEST_F(method_tests, fill__sets_structs) {
+        array<struct point, 5> arr{};
+
+        arr.fill({1, 2});
+
+        EXPECT_THAT(arr, ::testing::Each(point{1, 2}));
+    }
+
+    TEST_F(method_tests, fill__takes_own_element) {
+        array<struct point, 3> arr{1, 2, 3, 4, 5, 6};
+
+        arr.fill(arr[1]);
+
+        EXPECT_THAT(arr, ::testing::Each(point{3, 4}));
+    }
+
+    TEST_F(method_tests, fill__without_copy_constructor) {
+        static_assert(std::is_trivially_copyable_v<struct copy_deleted>);
+        array<struct copy_deleted, 3> arr;
+        struct copy_deleted value;
+        value.value = 7;
+
+        arr.fill(value);
+
+        EXPECT_EQ(arr[0].value, 7);
+        EXPECT_EQ(arr[2].value, 7);
     }
 
     TEST_F(method_tests, fill__is_constexpr) {
