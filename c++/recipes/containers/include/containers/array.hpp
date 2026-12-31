@@ -16,7 +16,7 @@
 #include <utility>
 
 // Local Includes
-#include "containers/detail/integer_comparable.hpp"
+#include "containers/detail/block_comparable.hpp"
 #include "containers/detail/inner_array.hpp"
 #include "containers/detail/synth_three_way_fn.hpp"
 
@@ -255,18 +255,25 @@ namespace containers {
     constexpr auto operator<=>(
         const array<T, N>& lhs,
         const array<T, N>& rhs
-    ) {
-        if constexpr (detail::integer_comparable<T>) {
-            const T* const lhs_data = lhs.data();
-            const T* const rhs_data = rhs.data();
+    ) -> detail::synth_three_way_result<T> {
+        if constexpr (detail::byte_comparable<T>) {
+            // The standard library orders these with `memcmp`.
+            return std::lexicographical_compare_three_way(
+                lhs.begin(),
+                lhs.end(),
+                rhs.begin(),
+                rhs.end()
+            );
+        } else if constexpr (N != 0) {
             std::size_t i = 0;
 
             // Skip equal blocks of 64 bytes first, where that is faster.
-            constexpr std::size_t block_size = 64 / sizeof(T);
+            constexpr std::size_t block_size = detail::block_size<T>;
             if constexpr (detail::block_comparable<T> && N >= block_size) {
                 // Arrays often differ right at the start, so check that before
                 // reading a whole block.
-                const std::strong_ordering order = lhs_data[0] <=> rhs_data[0];
+                const std::strong_ordering order =
+                    lhs.values[0] <=> rhs.values[0];
                 if (order != 0) {
                     return order;
                 }
@@ -279,7 +286,8 @@ namespace containers {
                     bits_type difference{};
                     for (std::size_t j = 0; j < block_size; ++j) {
                         difference = static_cast<bits_type>(
-                            difference | (lhs_data[i + j] ^ rhs_data[i + j])
+                            difference
+                            | (lhs.values[i + j] ^ rhs.values[i + j])
                         );
                     }
                     if (difference != bits_type{}) {
@@ -288,33 +296,21 @@ namespace containers {
                 }
             }
 
-            // Then find the first difference in what is left, with the same
-            // loop as `std::array`, so compilers vectorize it the same way.
+            // Then find the first difference in what is left. This is written
+            // like the loop of `std::array`, so that GCC compiles both to the
+            // same code. Reading through `data()` or calling `<=>` directly
+            // gives different early exits.
             for (; i < N; ++i) {
-                const std::strong_ordering order = lhs_data[i] <=> rhs_data[i];
+                auto order = detail::synth_three_way(
+                    lhs.values[i],
+                    rhs.values[i]
+                );
                 if (order != 0) {
                     return order;
                 }
             }
-            return std::strong_ordering::equal;
-        } else if constexpr (std::three_way_comparable<T>) {
-            // The default comparison lets the library use `memcmp` for bytes,
-            // which it can't do through `synth_three_way`.
-            return std::lexicographical_compare_three_way(
-                lhs.begin(),
-                lhs.end(),
-                rhs.begin(),
-                rhs.end()
-            );
-        } else {
-            return std::lexicographical_compare_three_way(
-                lhs.begin(),
-                lhs.end(),
-                rhs.begin(),
-                rhs.end(),
-                detail::synth_three_way
-            );
         }
+        return std::strong_ordering::equal;
     }
 
     // ── Functions ───────────────────────────────────────────────────────────
