@@ -17,6 +17,7 @@
 
 // Local Includes
 #include "containers/detail/circular_array/concepts.hpp"
+#include "containers/detail/circular_array/const_iterator.hpp"
 #include "containers/detail/circular_array/iterator.hpp"
 #include "containers/detail/inner_array.hpp"
 #include "containers/detail/synth_three_way_fn.hpp"
@@ -41,9 +42,9 @@ namespace containers {
 
         using const_reference = const value_type&;
 
-        using iterator = detail::circular_array::iterator<T, N, false>;
+        using iterator = detail::circular_array::iterator<T, N>;
 
-        using const_iterator = detail::circular_array::iterator<T, N, true>;
+        using const_iterator = detail::circular_array::const_iterator<T, N>;
 
         using reverse_iterator = std::reverse_iterator<iterator>;
 
