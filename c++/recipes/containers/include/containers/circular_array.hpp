@@ -6,7 +6,6 @@
 
 // ISO C++ Includes
 #include <algorithm>
-#include <compare>
 #include <concepts>
 #include <functional>
 #include <iterator>
@@ -85,7 +84,7 @@ namespace containers {
             if constexpr (N == 0) {
                 return 0;
             } else {
-                size_type i = this->offset + pos % N;
+                size_type i = this->offset + (pos % N);
                 if (i >= N) {
                     i -= N;
                 }
@@ -101,8 +100,11 @@ namespace containers {
         // behave differently on different compilers in constant expressions.
         constexpr circular_array() noexcept(
             std::is_nothrow_default_constructible_v<value_type>
-        ) requires (N == 0 || std::default_initializable<value_type>)
-            : values(), offset(0) {}
+        ) requires (
+            N == 0
+            ||
+            std::default_initializable<value_type>
+        ) : values(), offset(0) {}
 
         // Initializes the first elements from `args`, in order, and
         // value-initializes the rest. Passing more than `N` values, or
@@ -157,13 +159,23 @@ namespace containers {
         static constexpr auto max_size() noexcept -> size_type { return N; }
 
         // ── Methods ─────────────────────────────────────────────────────────
+        [[nodiscard]]
+        constexpr auto unchecked_at(
+            const size_type pos
+        ) noexcept -> reference { return (*this)[pos]; }
+
+        [[nodiscard]]
+        constexpr auto unchecked_at(
+            const size_type pos
+        ) const noexcept -> const_reference { return (*this)[pos]; }
+
         // Unlike `operator[]`, doesn't wrap: an index of `N` or more throws.
         [[nodiscard]]
         constexpr auto at(const size_type pos) -> reference {
             if (pos >= N) [[unlikely]] {
                 throw std::out_of_range("containers::circular_array::at");
             }
-            return (*this)[pos];
+            return this->unchecked_at(pos);
         }
 
         [[nodiscard]]
@@ -171,7 +183,29 @@ namespace containers {
             if (pos >= N) [[unlikely]] {
                 throw std::out_of_range("containers::circular_array::at");
             }
-            return (*this)[pos];
+            return this->unchecked_at(pos);
+        }
+
+        [[nodiscard]]
+        constexpr auto try_at(
+            const size_type pos
+        ) noexcept -> std::optional<std::reference_wrapper<value_type>> {
+            if (pos >= N) [[unlikely]] {
+                return std::nullopt;
+            }
+            return this->unchecked_at(pos);
+        }
+
+        [[nodiscard]]
+        constexpr auto try_at(
+            const size_type pos
+        ) const noexcept -> std::optional<
+            std::reference_wrapper<const value_type>
+        > {
+            if (pos >= N) [[unlikely]] {
+                return std::nullopt;
+            }
+            return this->unchecked_at(pos);
         }
 
         // Only a non-empty array has a first element.
@@ -415,4 +449,4 @@ namespace containers {
     }
 } // namespace containers
 
-#endif // #ifndef CONTAINERS_CIRCULAR_ARRAY_HPP
+#endif // CONTAINERS_CIRCULAR_ARRAY_HPP
