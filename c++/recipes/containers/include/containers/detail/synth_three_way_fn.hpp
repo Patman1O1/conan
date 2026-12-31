@@ -4,6 +4,7 @@
 // ISO C++ Includes
 #include <compare>
 #include <concepts>
+#include <utility>
 
 namespace containers::detail {
     // ── `struct synth_three_way_fn` Definition ──────────────────────────────
@@ -39,6 +40,13 @@ namespace containers::detail {
 
     // ── Constants ───────────────────────────────────────────────────────────
     inline constexpr synth_three_way_fn synth_three_way{};
+
+    // ── Type Aliases ────────────────────────────────────────────────────────
+    // The ordering that comparing two values of type `T` gives.
+    template<typename T>
+    using synth_three_way_result = decltype(
+        synth_three_way(std::declval<const T&>(), std::declval<const T&>())
+    );
 } // namespace containers::detail
 
-#endif // #ifndef CONTAINERS_DETAIL_SYNTH_THREE_WAY_FN_HPP
+#endif // CONTAINERS_DETAIL_SYNTH_THREE_WAY_FN_HPP
