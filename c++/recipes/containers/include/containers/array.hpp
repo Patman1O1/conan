@@ -128,27 +128,124 @@ namespace containers {
         }
 
         [[nodiscard]]
-        constexpr auto front() noexcept -> reference {
-            assert(!empty() && "containers::array::front: empty array");
+        constexpr auto unchecked_front() noexcept -> reference {
+            assert(
+                !empty()
+                &&
+                "containers::array::unchecked_front: empty array"
+            );
             return this->data()[0];
         }
 
         [[nodiscard]]
-        constexpr auto front() const noexcept -> const_reference {
-            assert(!empty() && "containers::array::front: empty array");
+        constexpr auto unchecked_front() const noexcept -> const_reference {
+            assert(
+                !empty()
+                &&
+                "containers::array::unchecked_front: empty array"
+            );
             return this->data()[0];
         }
 
         [[nodiscard]]
-        constexpr auto back() noexcept -> reference {
-            assert(!empty() && "containers::array::back: empty array");
+        constexpr auto front() -> reference {
+            if (empty()) [[unlikely]] {
+                throw std::out_of_range(
+                    "containers::array::front: empty array"
+                );
+            }
+            return this->unchecked_front();
+        }
+
+        [[nodiscard]]
+        constexpr auto front() const -> const_reference {
+            if (empty()) [[unlikely]] {
+                throw std::out_of_range(
+                    "containers::array::front: empty array"
+                );
+            }
+            return this->unchecked_front();
+        }
+
+        [[nodiscard]]
+        constexpr auto try_front(
+        ) noexcept -> std::optional<std::reference_wrapper<value_type>> {
+            if (empty()) [[unlikely]] {
+                return std::nullopt;
+            }
+            return this->unchecked_front();
+        }
+
+        [[nodiscard]]
+        constexpr auto try_front(
+        ) const noexcept -> std::optional<
+            std::reference_wrapper<const value_type>
+        > {
+            if (empty()) [[unlikely]] {
+                return std::nullopt;
+            }
+
+            return this->unchecked_front();
+        }
+
+        [[nodiscard]]
+        constexpr auto unchecked_back() noexcept -> reference {
+            assert(
+                !empty()
+                &&
+                "containers::array::unchecked_back: empty array"
+            );
             return this->data()[N - 1];
         }
 
         [[nodiscard]]
-        constexpr auto back() const noexcept -> const_reference {
-            assert(!empty() && "containers::array::back: empty array");
+        constexpr auto unchecked_back() const noexcept -> const_reference {
+            assert(
+                !empty()
+                &&
+                "containers::array::unchecked_back: empty array"
+            );
             return this->data()[N - 1];
+        }
+
+        [[nodiscard]]
+        constexpr auto back() -> reference {
+            if (empty()) [[unlikely]] {
+                throw std::out_of_range(
+                    "containers::array::back: empty array"
+                );
+            }
+            return this->unchecked_back();
+        }
+
+        [[nodiscard]]
+        constexpr auto back() const -> const_reference {
+            if (empty()) [[unlikely]] {
+                throw std::out_of_range(
+                    "containers::array::back: empty array"
+                );
+            }
+            return this->unchecked_back();
+        }
+
+        [[nodiscard]]
+        constexpr auto try_back(
+        ) noexcept -> std::optional<std::reference_wrapper<value_type>> {
+            if (empty()) [[unlikely]] {
+                return std::nullopt;
+            }
+            return this->unchecked_back();
+        }
+
+        [[nodiscard]]
+        constexpr auto try_back(
+        ) const noexcept -> std::optional<
+            std::reference_wrapper<const value_type>
+        > {
+            if (empty()) [[unlikely]] {
+                return std::nullopt;
+            }
+            return this->unchecked_back();
         }
 
         [[nodiscard]]
