@@ -137,7 +137,7 @@ namespace containers {
         }
 
         constexpr void deallocate(
-            const pointer p,
+            pointer const p,
             const size_type n
         ) noexcept {
             if (p != nullptr) {
