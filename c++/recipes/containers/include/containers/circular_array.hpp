@@ -185,23 +185,23 @@ namespace containers {
 
         [[nodiscard]]
         constexpr auto at(const size_type pos) -> reference {
-            assert(
-                !this->empty()
-                &&
-                "containers::circular_array: circular_array is empty"
-            );
+            if (this->empty()) [[unlikely]] {
+                throw std::out_of_range(
+                    "containers::circular_array: circular_array is empty"
+                );
+            }
             return this->unchecked_at(pos);
         }
 
         [[nodiscard]]
         constexpr auto at(
             const size_type pos
-        ) const noexcept -> const_reference {
-            assert(
-                !this->empty()
-                &&
-                "containers::circular_array: circular_array is empty"
-            );
+        ) const -> const_reference {
+            if (this->empty()) [[unlikely]] {
+                throw std::out_of_range(
+                    "containers::circular_array: circular_array is empty"
+                );
+            }
             return this->unchecked_at(pos);
         }
 
