@@ -6,7 +6,6 @@
 
 // ISO C++ Includes
 #include <algorithm>
-#include <compare>
 #include <concepts>
 #include <initializer_list>
 #include <iterator>
@@ -111,22 +110,22 @@ namespace containers {
 
         // ── Fields ──────────────────────────────────────────────────────────
         [[no_unique_address]]
-        allocator_type alloc;
+        allocator_type alloc_;
 
-        // Null when `cap` is 0.
-        pointer buffer;
+        // Null when `cap_` is 0.
+        pointer ptr_;
 
-        size_type sz;
+        size_type sz_;
 
-        size_type cap;
+        size_type cap_;
 
         // ── Methods (Private) ───────────────────────────────────────────────
         [[nodiscard]]
-        constexpr auto raw() const noexcept -> value_type* {
-            if (this->buffer == nullptr) {
+        constexpr auto raw() const noexcept -> pointer {
+            if (this->ptr_ == nullptr) {
                 return nullptr;
             }
-            return std::to_address(this->buffer);
+            return std::to_address(this->ptr_);
         }
 
         [[nodiscard]]
@@ -134,7 +133,7 @@ namespace containers {
             if (n > this->max_size()) {
                 throw std::length_error("containers::vector");
             }
-            return alloc_traits::allocate(this->alloc, n);
+            return alloc_traits::allocate(this->alloc_, n);
         }
 
         constexpr void deallocate(
@@ -142,44 +141,44 @@ namespace containers {
             const size_type n
         ) noexcept {
             if (p != nullptr) {
-                alloc_traits::deallocate(this->alloc, p, n);
+                alloc_traits::deallocate(this->alloc_, p, n);
             }
         }
 
         template<typename... Args>
-        constexpr void construct(value_type* const p, Args&&... args) {
+        constexpr void construct(pointer const p, Args&&... args) {
             alloc_traits::construct(
-                this->alloc,
+                this->alloc_,
                 p,
                 std::forward<Args>(args)...
             );
         }
 
         constexpr void destroy(
-            value_type* first,
-            value_type* const last
+            pointer first,
+            pointer const last
         ) noexcept {
             for (; first != last; ++first) {
-                alloc_traits::destroy(this->alloc, first);
+                alloc_traits::destroy(this->alloc_, first);
             }
         }
 
         // Destroys every element and frees the buffer, leaving the vector
         // empty with no capacity.
         constexpr void release() noexcept {
-            this->destroy(this->raw(), this->raw() + this->sz);
-            this->deallocate(this->buffer, this->cap);
-            this->buffer = nullptr;
-            this->sz = 0;
-            this->cap = 0;
+            this->destroy(this->raw(), this->raw() + this->sz_);
+            this->deallocate(this->ptr_, this->cap_);
+            this->ptr_ = nullptr;
+            this->sz_ = 0;
+            this->cap_ = 0;
         }
 
         // Takes `other`'s buffer, which this vector's allocator must be able
         // to free. This vector must have no buffer of its own.
         constexpr void steal(vector& other) noexcept {
-            this->buffer = std::exchange(other.buffer, nullptr);
-            this->sz = std::exchange(other.sz, 0);
-            this->cap = std::exchange(other.cap, 0);
+            this->ptr_ = std::exchange(other.ptr_, nullptr);
+            this->sz_ = std::exchange(other.sz_, 0);
+            this->cap_ = std::exchange(other.cap_, 0);
         }
 
         // Constructs `n` elements from `where` on, calling `make(p)` to
@@ -187,11 +186,11 @@ namespace containers {
         // so far and rethrows.
         template<typename Make>
         constexpr void construct_n(
-            value_type* const where,
+            pointer const where,
             const size_type n,
             Make&& make
         ) {
-            value_type* p = where;
+            pointer p = where;
             try {
                 for (; p != where + n; ++p) {
                     make(p);
@@ -207,11 +206,11 @@ namespace containers {
         // copy throws, destroys the copies made so far and rethrows, leaving
         // the source untouched.
         constexpr void relocate(
-            value_type* first,
-            value_type* const last,
-            value_type* dest
+            pointer first,
+            pointer const last,
+            pointer dest
         ) {
-            value_type* const start = dest;
+            pointer const start = dest;
             try {
                 for (; first != last; ++first, ++dest) {
                     this->construct(dest, std::move_if_noexcept(*first));
@@ -226,16 +225,17 @@ namespace containers {
         // the current capacity, or just enough for them if that's more.
         // Takes the count, not the new size, which could overflow.
         [[nodiscard]]
-        constexpr auto grown_capacity(const size_type count) const
-            -> size_type {
+        constexpr auto grown_capacity(
+            const size_type count
+        ) const -> size_type {
             const size_type max = this->max_size();
-            if (count > max - this->sz) {
+            if (count > max - this->sz_) {
                 throw std::length_error("containers::vector");
             }
-            if (this->cap >= max / 2) {
+            if (this->cap_ >= max / 2) {
                 return max;
             }
-            return std::max(this->sz + count, 2 * this->cap);
+            return std::max(this->sz_ + count, 2 * this->cap_);
         }
 
         // Gives a vector with no buffer one of exactly `n` slots, and fills
@@ -244,10 +244,10 @@ namespace containers {
         template<typename Make>
         constexpr void initialize_with(const size_type n, Make&& make) {
             if (n != 0) {
-                this->buffer = this->allocate(n);
-                this->cap = n;
+                this->ptr_ = this->allocate(n);
+                this->cap_ = n;
                 this->construct_n(this->raw(), n, make);
-                this->sz = n;
+                this->sz_ = n;
             }
         }
 
@@ -267,8 +267,8 @@ namespace containers {
             Make&& make
         ) {
             const pointer new_buffer = this->allocate(new_cap);
-            value_type* const new_first = std::to_address(new_buffer);
-            value_type* const old_first = this->raw();
+            pointer const new_first = std::to_address(new_buffer);
+            pointer const old_first = this->raw();
 
             try {
                 make(new_first + pos);
@@ -288,7 +288,7 @@ namespace containers {
             try {
                 this->relocate(
                     old_first + pos,
-                    old_first + this->sz,
+                    old_first + this->sz_,
                     new_first + pos + count
                 );
             } catch (...) {
@@ -297,11 +297,11 @@ namespace containers {
                 throw;
             }
 
-            this->destroy(old_first, old_first + this->sz);
-            this->deallocate(this->buffer, this->cap);
-            this->buffer = new_buffer;
-            this->sz += count;
-            this->cap = new_cap;
+            this->destroy(old_first, old_first + this->sz_);
+            this->deallocate(this->ptr_, this->cap_);
+            this->ptr_ = new_buffer;
+            this->sz_ += count;
+            this->cap_ = new_cap;
         }
 
         // Fills a vector with no buffer from `[first, last)`. Never assigns
@@ -312,7 +312,7 @@ namespace containers {
                 const auto n = static_cast<size_type>(
                     std::ranges::distance(first, last)
                 );
-                this->initialize_with(n, [&](value_type* const p) {
+                this->initialize_with(n, [&](pointer const p) -> void {
                     this->construct(p, *first);
                     ++first;
                 });
@@ -329,14 +329,17 @@ namespace containers {
                 const auto n = static_cast<size_type>(
                     std::ranges::distance(first, last)
                 );
-                this->resize_with(this->sz + n, [&](value_type* const p) {
+                this->resize_with(
+                    this->sz_ + n,
+                    [&](pointer const p
+                ) -> void {
                     this->construct(p, *first);
                     ++first;
                 });
             } else {
                 // The length isn't known, so append one at a time. If one
                 // throws, remove the appended ones.
-                const size_type old_sz = this->sz;
+                const size_type old_sz = this->sz_;
                 try {
                     for (; first != last; ++first) {
                         this->emplace_back(*first);
@@ -344,9 +347,9 @@ namespace containers {
                 } catch (...) {
                     this->destroy(
                         this->raw() + old_sz,
-                        this->raw() + this->sz
+                        this->raw() + this->sz_
                     );
-                    this->sz = old_sz;
+                    this->sz_ = old_sz;
                     throw;
                 }
             }
@@ -367,14 +370,14 @@ namespace containers {
                     return;
                 }
 
-                const auto make = [&](value_type* const where) {
-                    this->construct_n(where, n, [&](value_type* const p) {
+                const auto make = [&](pointer const where) -> void {
+                    this->construct_n(where, n, [&](pointer const p) {
                         this->construct(p, *first);
                         ++first;
                     });
                 };
 
-                if (n > this->cap - this->sz) {
+                if (n > this->cap_ - this->sz_) {
                     this->reallocate_with(
                         this->grown_capacity(n),
                         pos,
@@ -385,8 +388,8 @@ namespace containers {
                 }
 
                 // Append, then rotate into place.
-                make(this->raw() + this->sz);
-                this->sz += n;
+                make(this->raw() + this->sz_);
+                this->sz_ += n;
                 std::rotate(
                     this->begin() + pos,
                     this->end() - n,
@@ -394,7 +397,7 @@ namespace containers {
                 );
             } else {
                 // The length isn't known, so append, then rotate into place.
-                const size_type old_sz = this->sz;
+                const size_type old_sz = this->sz_;
                 this->append_from(std::move(first), last);
                 std::rotate(
                     this->begin() + pos,
@@ -412,16 +415,16 @@ namespace containers {
                     std::ranges::distance(first, last)
                 );
 
-                if (n > this->cap) {
+                if (n > this->cap_) {
                     // Build the new elements in a new buffer before letting
                     // go of the old ones.
                     const pointer new_buffer = this->allocate(n);
-                    value_type* const new_first = std::to_address(new_buffer);
+                    pointer const new_first = std::to_address(new_buffer);
                     try {
                         this->construct_n(
                             new_first,
                             n,
-                            [&](value_type* const p) {
+                            [&](pointer const p) -> void {
                                 this->construct(p, *first);
                                 ++first;
                             }
@@ -431,41 +434,41 @@ namespace containers {
                         throw;
                     }
                     this->release();
-                    this->buffer = new_buffer;
-                    this->sz = n;
-                    this->cap = n;
+                    this->ptr_ = new_buffer;
+                    this->sz_ = n;
+                    this->cap_ = n;
                     return;
                 }
 
-                value_type* const p = this->raw();
-                const size_type common = std::min(n, this->sz);
+                pointer const p = this->raw();
+                const size_type common = std::min(n, this->sz_);
                 for (size_type i = 0; i < common; ++i, ++first) {
                     p[i] = *first;
                 }
 
-                if (n > this->sz) {
+                if (n > this->sz_) {
                     this->construct_n(
-                        p + this->sz,
-                        n - this->sz,
-                        [&](value_type* const q) {
+                        p + this->sz_,
+                        n - this->sz_,
+                        [&](pointer const q) -> void {
                             this->construct(q, *first);
                             ++first;
                         }
                     );
                 } else {
-                    this->destroy(p + n, p + this->sz);
+                    this->destroy(p + n, p + this->sz_);
                 }
-                this->sz = n;
+                this->sz_ = n;
             } else {
-                value_type* const p = this->raw();
+                pointer const p = this->raw();
                 size_type i = 0;
-                for (; i < this->sz && first != last; ++i, ++first) {
+                for (; i < this->sz_ && first != last; ++i, ++first) {
                     p[i] = *first;
                 }
 
-                if (i < this->sz) {
-                    this->destroy(p + i, p + this->sz);
-                    this->sz = i;
+                if (i < this->sz_) {
+                    this->destroy(p + i, p + this->sz_);
+                    this->sz_ = i;
                     return;
                 }
 
@@ -478,27 +481,27 @@ namespace containers {
         // Resizes to `n` elements, making new ones with `make(p)`.
         template<typename Make>
         constexpr void resize_with(const size_type n, Make&& make) {
-            if (n <= this->sz) {
-                this->destroy(this->raw() + n, this->raw() + this->sz);
-                this->sz = n;
+            if (n <= this->sz_) {
+                this->destroy(this->raw() + n, this->raw() + this->sz_);
+                this->sz_ = n;
                 return;
             }
 
-            const size_type count = n - this->sz;
-            if (n > this->cap) {
+            const size_type count = n - this->sz_;
+            if (n > this->cap_) {
                 this->reallocate_with(
                     this->grown_capacity(count),
-                    this->sz,
+                    this->sz_,
                     count,
-                    [&](value_type* const where) {
+                    [&](pointer const where) -> void {
                         this->construct_n(where, count, make);
                     }
                 );
                 return;
             }
 
-            this->construct_n(this->raw() + this->sz, count, make);
-            this->sz = n;
+            this->construct_n(this->raw() + this->sz_, count, make);
+            this->sz_ = n;
         }
 
     public:
@@ -507,14 +510,14 @@ namespace containers {
             : vector(allocator_type()) {}
 
         constexpr explicit vector(const allocator_type& alloc) noexcept
-            : alloc(alloc), buffer(nullptr), sz(0), cap(0) {}
+            : alloc_(alloc), ptr_(nullptr), sz_(0), cap_(0) {}
 
         // `n` value-initialized elements.
         constexpr explicit vector(
             const size_type n,
             const allocator_type& alloc = allocator_type()
         ) : vector(alloc) {
-            this->initialize_with(n, [&](value_type* const p) {
+            this->initialize_with(n, [&](pointer const p) -> void {
                 this->construct(p);
             });
         }
@@ -522,10 +525,10 @@ namespace containers {
         // `n` copies of `value`.
         constexpr vector(
             const size_type n,
-            const value_type& value,
+            const_reference value,
             const allocator_type& alloc = allocator_type()
         ) : vector(alloc) {
-            this->initialize_with(n, [&](value_type* const p) {
+            this->initialize_with(n, [&](pointer const p) -> void {
                 this->construct(p, value);
             });
         }
@@ -570,7 +573,7 @@ namespace containers {
             : vector(
                 other,
                 alloc_traits::select_on_container_copy_construction(
-                    other.alloc
+                    other.alloc_
                 )
             ) {}
 
@@ -582,10 +585,10 @@ namespace containers {
         }
 
         constexpr vector(vector&& other) noexcept
-            : alloc(std::move(other.alloc)),
-              buffer(std::exchange(other.buffer, nullptr)),
-              sz(std::exchange(other.sz, 0)),
-              cap(std::exchange(other.cap, 0)) {}
+            : alloc_(std::move(other.alloc_)),
+              ptr_(std::exchange(other.ptr_, nullptr)),
+              sz_(std::exchange(other.sz_, 0)),
+              cap_(std::exchange(other.cap_, 0)) {}
 
         // Takes `other`'s buffer if `alloc` can free it, and otherwise moves
         // its elements one by one, leaving them moved-from in `other`.
@@ -595,7 +598,7 @@ namespace containers {
         ) : vector(alloc) {
             if (
                 alloc_traits::is_always_equal::value ||
-                this->alloc == other.alloc
+                this->alloc_ == other.alloc_
             ) {
                 this->steal(other);
             } else {
@@ -621,11 +624,11 @@ namespace containers {
                 // The old buffer must be freed by the allocator that made it.
                 if (
                     !alloc_traits::is_always_equal::value &&
-                    this->alloc != other.alloc
+                    this->alloc_ != other.alloc_
                 ) {
                     this->release();
                 }
-                this->alloc = other.alloc;
+                this->alloc_ = other.alloc_;
             }
 
             this->assign_from(other.begin(), other.end());
@@ -644,11 +647,11 @@ namespace containers {
                 alloc_traits::propagate_on_container_move_assignment::value
             ) {
                 this->release();
-                this->alloc = std::move(other.alloc);
+                this->alloc_ = std::move(other.alloc_);
                 this->steal(other);
             } else if (
                 alloc_traits::is_always_equal::value ||
-                this->alloc == other.alloc
+                this->alloc_ == other.alloc_
             ) {
                 this->release();
                 this->steal(other);
@@ -684,32 +687,32 @@ namespace containers {
         }
 
         // ── Methods ─────────────────────────────────────────────────────────
-        constexpr void assign(const size_type n, const value_type& value) {
-            if (n > this->cap) {
+        constexpr void assign(const size_type n, const_reference value) {
+            if (n > this->cap_) {
                 // `value` may be an element, so copy it before letting go of
                 // the old buffer.
-                vector replacement(n, value, this->alloc);
+                vector replacement(n, value, this->alloc_);
                 this->release();
                 this->steal(replacement);
                 return;
             }
 
-            value_type* const p = this->raw();
-            std::fill_n(p, std::min(n, this->sz), value);
-            if (n > this->sz) {
+            pointer const p = this->raw();
+            std::fill_n(p, std::min(n, this->sz_), value);
+            if (n > this->sz_) {
                 this->construct_n(
-                    p + this->sz,
-                    n - this->sz,
-                    [&](value_type* const q) { this->construct(q, value); }
+                    p + this->sz_,
+                    n - this->sz_,
+                    [&](pointer const q) -> void { this->construct(q, value); }
                 );
             } else {
-                this->destroy(p + n, p + this->sz);
+                this->destroy(p + n, p + this->sz_);
             }
-            this->sz = n;
+            this->sz_ = n;
         }
 
         template<std::input_iterator InputIt>
-        constexpr void assign(InputIt first, InputIt last) {
+        constexpr void assign(const InputIt first, const InputIt last) {
             this->assign_from(std::move(first), std::move(last));
         }
 
@@ -727,12 +730,12 @@ namespace containers {
 
         [[nodiscard]]
         constexpr auto get_allocator() const noexcept -> allocator_type {
-            return this->alloc;
+            return this->alloc_;
         }
 
         [[nodiscard]]
         constexpr auto at(const size_type pos) -> reference {
-            if (pos >= this->sz) [[unlikely]] {
+            if (pos >= this->sz_) [[unlikely]] {
                 throw std::out_of_range("containers::vector::at");
             }
             return this->raw()[pos];
@@ -740,7 +743,7 @@ namespace containers {
 
         [[nodiscard]]
         constexpr auto at(const size_type pos) const -> const_reference {
-            if (pos >= this->sz) [[unlikely]] {
+            if (pos >= this->sz_) [[unlikely]] {
                 throw std::out_of_range("containers::vector::at");
             }
             return this->raw()[pos];
@@ -760,20 +763,20 @@ namespace containers {
         // Only a non-empty vector has a last element.
         [[nodiscard]]
         constexpr auto back() noexcept -> reference {
-            return this->raw()[this->sz - 1];
+            return this->raw()[this->sz_ - 1];
         }
 
         [[nodiscard]]
         constexpr auto back() const noexcept -> const_reference {
-            return this->raw()[this->sz - 1];
+            return this->raw()[this->sz_ - 1];
         }
 
         // Null when the vector has no capacity.
         [[nodiscard]]
-        constexpr auto data() noexcept -> value_type* { return this->raw(); }
+        constexpr auto data() noexcept -> pointer { return this->raw(); }
 
         [[nodiscard]]
-        constexpr auto data() const noexcept -> const value_type* {
+        constexpr auto data() const noexcept -> const_pointer {
             return this->raw();
         }
 
@@ -792,17 +795,17 @@ namespace containers {
 
         [[nodiscard]]
         constexpr auto end() noexcept -> iterator {
-            return this->raw() + this->sz;
+            return this->raw() + this->sz_;
         }
 
         [[nodiscard]]
         constexpr auto end() const noexcept -> const_iterator {
-            return this->raw() + this->sz;
+            return this->raw() + this->sz_;
         }
 
         [[nodiscard]]
         constexpr auto cend() const noexcept -> const_iterator {
-            return this->raw() + this->sz;
+            return this->raw() + this->sz_;
         }
 
         [[nodiscard]]
@@ -836,17 +839,19 @@ namespace containers {
         }
 
         [[nodiscard]]
-        constexpr auto empty() const noexcept -> bool { return this->sz == 0; }
+        constexpr auto empty() const noexcept -> bool {
+            return this->sz_ == 0;
+        }
 
         [[nodiscard]]
-        constexpr auto size() const noexcept -> size_type { return this->sz; }
+        constexpr auto size() const noexcept -> size_type { return this->sz_; }
 
         // The most elements the allocator could provide, and that pointer
         // differences can still count.
         [[nodiscard]]
         constexpr auto max_size() const noexcept -> size_type {
             return std::min<size_type>(
-                alloc_traits::max_size(this->alloc),
+                alloc_traits::max_size(this->alloc_),
                 static_cast<size_type>(
                     std::numeric_limits<difference_type>::max()
                 ) / sizeof(value_type)
@@ -859,38 +864,43 @@ namespace containers {
             if (n > this->max_size()) {
                 throw std::length_error("containers::vector::reserve");
             }
-            if (n <= this->cap) {
+            if (n <= this->cap_) {
                 return;
             }
-            this->reallocate_with(n, this->sz, 0, [](value_type*) {});
+            this->reallocate_with(n, this->sz_, 0, [](pointer) -> void {});
         }
 
         [[nodiscard]]
         constexpr auto capacity() const noexcept -> size_type {
-            return this->cap;
+            return this->cap_;
         }
 
         // Frees unused capacity, moving the elements into a buffer that fits
         // them exactly.
         constexpr void shrink_to_fit() {
-            if (this->cap == this->sz) {
+            if (this->cap_ == this->sz_) {
                 return;
             }
-            if (this->sz == 0) {
+            if (this->sz_ == 0) {
                 this->release();
                 return;
             }
-            this->reallocate_with(this->sz, this->sz, 0, [](value_type*) {});
+            this->reallocate_with(
+                this->sz_,
+                this->sz_,
+                0,
+                [](pointer) -> void {}
+            );
         }
 
         constexpr void clear() noexcept {
-            this->destroy(this->raw(), this->raw() + this->sz);
-            this->sz = 0;
+            this->destroy(this->raw(), this->raw() + this->sz_);
+            this->sz_ = 0;
         }
 
         constexpr auto insert(
             const const_iterator position,
-            const value_type& value
+            const_reference value
         ) -> iterator {
             return this->emplace(position, value);
         }
@@ -905,22 +915,24 @@ namespace containers {
         constexpr auto insert(
             const const_iterator position,
             const size_type n,
-            const value_type& value
+            const_reference value
         ) -> iterator {
             const auto pos = static_cast<size_type>(position - this->cbegin());
             if (n == 0) {
                 return this->begin() + pos;
             }
 
-            if (n > this->cap - this->sz) {
+            if (n > this->cap_ - this->sz_) {
                 this->reallocate_with(
                     this->grown_capacity(n),
                     pos,
                     n,
-                    [&](value_type* const where) {
-                        this->construct_n(where, n, [&](value_type* const p) {
-                            this->construct(p, value);
-                        });
+                    [&](pointer const where) -> void {
+                        this->construct_n(
+                            where,
+                            n,
+                            [&](pointer const p
+                        ) -> void { this->construct(p, value); });
                     }
                 );
                 return this->begin() + pos;
@@ -928,13 +940,15 @@ namespace containers {
 
             // `value` may be an element that rotating would move, so copy it
             // first, then append the copies and rotate them into place.
-            const temporary_value copy(this->alloc, value);
+            const temporary_value copy(this->alloc_, value);
             this->construct_n(
-                this->raw() + this->sz,
+                this->raw() + this->sz_,
                 n,
-                [&](value_type* const p) { this->construct(p, copy.value); }
+                [&](pointer const p) -> void {
+                    this->construct(p, copy.value);
+                }
             );
-            this->sz += n;
+            this->sz_ += n;
             std::rotate(this->begin() + pos, this->end() - n, this->end());
             return this->begin() + pos;
         }
@@ -942,8 +956,8 @@ namespace containers {
         template<std::input_iterator InputIt>
         constexpr auto insert(
             const const_iterator position,
-            InputIt first,
-            InputIt last
+            const InputIt first,
+            const InputIt last
         ) -> iterator {
             const auto pos = static_cast<size_type>(position - this->cbegin());
             this->insert_from(pos, std::move(first), std::move(last));
@@ -978,32 +992,35 @@ namespace containers {
         ) -> iterator {
             const auto pos = static_cast<size_type>(position - this->cbegin());
 
-            if (this->sz == this->cap) {
+            if (this->sz_ == this->cap_) {
                 this->reallocate_with(
                     this->grown_capacity(1),
                     pos,
                     1,
-                    [&](value_type* const where) {
+                    [&](pointer const where) {
                         this->construct(where, std::forward<Args>(args)...);
                     }
                 );
-            } else if (pos == this->sz) {
+            } else if (pos == this->sz_) {
                 this->construct(
                     this->raw() + pos,
                     std::forward<Args>(args)...
                 );
-                ++this->sz;
+                ++this->sz_;
             } else {
                 // The arguments may refer to elements that shifting would
                 // move, so make the new value first.
-                temporary_value made(this->alloc, std::forward<Args>(args)...);
-                value_type* const p = this->raw();
-                this->construct(p + this->sz, std::move(p[this->sz - 1]));
-                ++this->sz;
+                temporary_value made(
+                    this->alloc_,
+                    std::forward<Args>(args)...
+                );
+                pointer const p = this->raw();
+                this->construct(p + this->sz_, std::move(p[this->sz_ - 1]));
+                ++this->sz_;
                 std::move_backward(
                     p + pos,
-                    p + this->sz - 2,
-                    p + this->sz - 1
+                    p + this->sz_ - 2,
+                    p + this->sz_ - 1
                 );
                 p[pos] = std::move(made.value);
             }
@@ -1012,26 +1029,26 @@ namespace containers {
 
         template<typename... Args>
         constexpr auto emplace_back(Args&&... args) -> reference {
-            if (this->sz == this->cap) {
+            if (this->sz_ == this->cap_) {
                 this->reallocate_with(
                     this->grown_capacity(1),
-                    this->sz,
+                    this->sz_,
                     1,
-                    [&](value_type* const where) {
+                    [&](pointer const where) {
                         this->construct(where, std::forward<Args>(args)...);
                     }
                 );
             } else {
                 this->construct(
-                    this->raw() + this->sz,
+                    this->raw() + this->sz_,
                     std::forward<Args>(args)...
                 );
-                ++this->sz;
+                ++this->sz_;
             }
             return this->back();
         }
 
-        constexpr void push_back(const value_type& value) {
+        constexpr void push_back(const_reference value) {
             this->emplace_back(value);
         }
 
@@ -1049,8 +1066,8 @@ namespace containers {
 
         // Only a non-empty vector has a last element to remove.
         constexpr void pop_back() noexcept {
-            --this->sz;
-            alloc_traits::destroy(this->alloc, this->raw() + this->sz);
+            --this->sz_;
+            alloc_traits::destroy(this->alloc_, this->raw() + this->sz_);
         }
 
         constexpr auto erase(const const_iterator position) -> iterator {
@@ -1064,10 +1081,10 @@ namespace containers {
             const auto pos = static_cast<size_type>(first - this->cbegin());
             const auto count = static_cast<size_type>(last - first);
             if (count != 0) {
-                value_type* const p = this->raw();
-                std::move(p + pos + count, p + this->sz, p + pos);
-                this->destroy(p + this->sz - count, p + this->sz);
-                this->sz -= count;
+                pointer const p = this->raw();
+                std::move(p + pos + count, p + this->sz_, p + pos);
+                this->destroy(p + this->sz_ - count, p + this->sz_);
+                this->sz_ -= count;
             }
             return this->begin() + pos;
         }
@@ -1075,13 +1092,13 @@ namespace containers {
         // Grows with value-initialized elements, or shrinks from the end. If
         // growing throws, the vector is unchanged.
         constexpr void resize(const size_type n) {
-            this->resize_with(n, [&](value_type* const p) {
+            this->resize_with(n, [&](pointer const p) -> void {
                 this->construct(p);
             });
         }
 
-        constexpr void resize(const size_type n, const value_type& value) {
-            this->resize_with(n, [&](value_type* const p) {
+        constexpr void resize(const size_type n, const_reference value) {
+            this->resize_with(n, [&](pointer const p) -> void {
                 this->construct(p, value);
             });
         }
@@ -1092,11 +1109,11 @@ namespace containers {
         ) {
             using std::swap;
             if constexpr (alloc_traits::propagate_on_container_swap::value) {
-                swap(this->alloc, other.alloc);
+                swap(this->alloc_, other.alloc_);
             }
-            swap(this->buffer, other.buffer);
-            swap(this->sz, other.sz);
-            swap(this->cap, other.cap);
+            swap(this->ptr_, other.ptr_);
+            swap(this->sz_, other.sz_);
+            swap(this->cap_, other.cap_);
         }
     };
 
@@ -1162,7 +1179,7 @@ namespace containers {
     constexpr auto erase(
         vector<T, Allocator>& vec,
         const U& value
-    ) -> typename vector<T, Allocator>::size_type {
+    ) -> vector<T, Allocator>::size_type {
         using size_type = vector<T, Allocator>::size_type;
         const auto it = std::remove(vec.begin(), vec.end(), value);
         const auto removed = static_cast<size_type>(vec.end() - it);
@@ -1175,7 +1192,7 @@ namespace containers {
     constexpr auto erase_if(
         vector<T, Allocator>& vec,
         Predicate pred
-    ) -> typename vector<T, Allocator>::size_type {
+    ) -> vector<T, Allocator>::size_type {
         using size_type = vector<T, Allocator>::size_type;
         const auto it = std::remove_if(vec.begin(), vec.end(), pred);
         const auto removed = static_cast<size_type>(vec.end() - it);
@@ -1184,4 +1201,4 @@ namespace containers {
     }
 } // namespace containers
 
-#endif // #ifndef CONTAINERS_VECTOR_HPP
+#endif // CONTAINERS_VECTOR_HPP
