@@ -12,6 +12,7 @@
 #include <optional>
 #include <ranges>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -1057,19 +1058,23 @@ namespace containers::circular_array_testing {
         SUCCEED();
     }
 
+    TEST_F(method_tests, at_front_back__empty_throws) {
+        empty_array arr;
+        const empty_array& const_arr = arr;
+
+        EXPECT_THROW(static_cast<void>(arr.at(0)), std::out_of_range);
+        EXPECT_THROW(static_cast<void>(const_arr.at(0)), std::out_of_range);
+        EXPECT_THROW(static_cast<void>(arr.front()), std::out_of_range);
+        EXPECT_THROW(static_cast<void>(const_arr.front()), std::out_of_range);
+        EXPECT_THROW(static_cast<void>(arr.back()), std::out_of_range);
+        EXPECT_THROW(static_cast<void>(const_arr.back()), std::out_of_range);
+    }
+
     #ifndef NDEBUG
-        TEST_F(method_tests, element_access__asserts_not_empty) {
+        TEST_F(method_tests, unchecked_access__asserts_not_empty) {
             empty_array arr;
             const empty_array& const_arr = arr;
 
-            EXPECT_DEATH(
-                static_cast<void>(arr.at(0)),
-                "circular_array is empty"
-            );
-            EXPECT_DEATH(
-                static_cast<void>(const_arr.at(0)),
-                "circular_array is empty"
-            );
             EXPECT_DEATH(
                 static_cast<void>(arr.unchecked_at(0)),
                 "circular_array is empty"
@@ -1079,27 +1084,11 @@ namespace containers::circular_array_testing {
                 "circular_array is empty"
             );
             EXPECT_DEATH(
-                static_cast<void>(arr.front()),
-                "circular_array is empty"
-            );
-            EXPECT_DEATH(
-                static_cast<void>(const_arr.front()),
-                "circular_array is empty"
-            );
-            EXPECT_DEATH(
                 static_cast<void>(arr.unchecked_front()),
                 "circular_array is empty"
             );
             EXPECT_DEATH(
                 static_cast<void>(const_arr.unchecked_front()),
-                "circular_array is empty"
-            );
-            EXPECT_DEATH(
-                static_cast<void>(arr.back()),
-                "circular_array is empty"
-            );
-            EXPECT_DEATH(
-                static_cast<void>(const_arr.back()),
                 "circular_array is empty"
             );
             EXPECT_DEATH(

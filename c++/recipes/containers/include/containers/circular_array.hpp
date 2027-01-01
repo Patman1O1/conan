@@ -244,7 +244,7 @@ namespace containers {
         }
 
         [[nodiscard]]
-        constexpr auto front() const noexcept -> const_reference {
+        constexpr auto front() const -> const_reference {
             return this->at(0);
         }
 
