@@ -49,25 +49,25 @@ namespace containers::array_testing {
         class function_tests : public ::testing::Test {};
 
         // ── Type Aliases ────────────────────────────────────────────────────
-        using int_array = array<int, 4>;
+        using int_array = array<std::int32_t, 4>;
 
-        using empty_array = array<int, 0>;
+        using empty_array = array<std::int32_t, 0>;
 
         using string_array = array<std::string, 3>;
 
-        using move_only_array = array<std::unique_ptr<int>, 2>;
+        using move_only_array = array<std::unique_ptr<std::int32_t>, 2>;
 
         // ── `struct less_only` Definition ───────────────────────────────────
         // Has `<` but not `<=>`, so it is ordered with `<`.
         struct less_only {
             // ── Fields ──────────────────────────────────────────────────────
-            int value;
+            std::int32_t value;
 
             // ── Operators ───────────────────────────────────────────────────
             [[nodiscard]]
             friend constexpr auto operator<(
-                const struct less_only& lhs,
-                const struct less_only& rhs
+                const less_only& lhs,
+                const less_only& rhs
             ) noexcept -> bool {
                 return lhs.value < rhs.value;
             }
@@ -86,17 +86,19 @@ namespace containers::array_testing {
         struct unordered {
             // ── Fields ──────────────────────────────────────────────────────
             [[maybe_unused]]
-            int value;
+            std::int32_t value;
         };
 
         // ── `struct no_default` Definition ──────────────────────────────────
-        // Can only be made from an `int`.
+        // Can only be made from an `std::int32_t`.
         struct no_default {
             // ── Fields ──────────────────────────────────────────────────────
-            int value;
+            std::int32_t value;
 
             // ── Constructors ────────────────────────────────────────────────
-            constexpr no_default(const int value) noexcept : value(value) {}
+            constexpr no_default(
+                const std::int32_t value
+            ) noexcept : value(value) {}
         };
 
         // ── `struct explicit_default` Definition ────────────────────────────
@@ -104,13 +106,14 @@ namespace containers::array_testing {
         // elements left without a value.
         struct explicit_default {
             // ── Fields ──────────────────────────────────────────────────────
-            int value;
+            std::int32_t value;
 
             // ── Constructors ────────────────────────────────────────────────
             explicit constexpr explicit_default() noexcept : value(0) {}
 
-            constexpr explicit_default(const int value) noexcept
-                : value(value) {}
+            constexpr explicit_default(
+                const std::int32_t value
+            ) noexcept : value(value) {}
         };
 
         // ── `struct throwing_move` Definition ───────────────────────────────
@@ -135,9 +138,9 @@ namespace containers::array_testing {
         // An aggregate, for initializing nested aggregates.
         struct point {
             // ── Fields ──────────────────────────────────────────────────────
-            int x;
+            std::int32_t x;
 
-            int y;
+            std::int32_t y;
 
             // ── Operators ───────────────────────────────────────────────────
             [[nodiscard]]
@@ -151,7 +154,7 @@ namespace containers::array_testing {
         // Trivially copyable, but can be assigned and not copy-constructed.
         struct copy_deleted {
             // ── Fields ──────────────────────────────────────────────────────
-            int value = 0;
+            std::int32_t value = 0;
 
             // ── Constructors ────────────────────────────────────────────────
             copy_deleted() = default;
@@ -165,10 +168,10 @@ namespace containers::array_testing {
         // ── `struct holder` Definition ──────────────────────────────────────
         // Takes an array as a template argument, which only a structural
         // type allows.
-        template<array<int, 2> Values>
+        template<array<std::int32_t, 2> Values>
         struct holder {
             // ── Constants ───────────────────────────────────────────────────
-            static constexpr int sum = Values[0] + Values[1];
+            static constexpr std::int32_t sum = Values[0] + Values[1];
         };
 
         // ── Concepts ────────────────────────────────────────────────────────
@@ -233,7 +236,7 @@ namespace containers::array_testing {
 
     // ── Type Alias Tests ────────────────────────────────────────────────────
     TEST_F(type_alias_tests, value_type__is_t) {
-        static_assert(std::is_same_v<int_array::value_type, int>);
+        static_assert(std::is_same_v<int_array::value_type, std::int32_t>);
         static_assert(std::is_same_v<string_array::value_type, std::string>);
 
         SUCCEED();
@@ -254,16 +257,19 @@ namespace containers::array_testing {
     }
 
     TEST_F(type_alias_tests, pointer__is_value_pointer) {
-        static_assert(std::is_same_v<int_array::pointer, int*>);
-        static_assert(std::is_same_v<int_array::const_pointer, const int*>);
+        static_assert(std::is_same_v<int_array::pointer, std::int32_t*>);
+        static_assert(
+            std::is_same_v<int_array::const_pointer,
+            const std::int32_t*>
+        );
 
         SUCCEED();
     }
 
     TEST_F(type_alias_tests, reference__is_value_reference) {
-        static_assert(std::is_same_v<int_array::reference, int&>);
+        static_assert(std::is_same_v<int_array::reference, std::int32_t&>);
         static_assert(
-            std::is_same_v<int_array::const_reference, const int&>
+            std::is_same_v<int_array::const_reference, const std::int32_t&>
         );
 
         SUCCEED();
@@ -275,7 +281,7 @@ namespace containers::array_testing {
         static_assert(
             std::is_same_v<
                 std::iter_reference_t<int_array::const_iterator>,
-                const int&
+                const std::int32_t&
             >
         );
 
@@ -286,13 +292,13 @@ namespace containers::array_testing {
         static_assert(
             std::is_same_v<
                 int_array::reverse_iterator,
-                std::reverse_iterator<int*>
+                std::reverse_iterator<std::int32_t*>
             >
         );
         static_assert(
             std::is_same_v<
                 int_array::const_reverse_iterator,
-                std::reverse_iterator<const int*>
+                std::reverse_iterator<const std::int32_t*>
             >
         );
 
@@ -301,8 +307,8 @@ namespace containers::array_testing {
 
     // ── Layout Tests ────────────────────────────────────────────────────────
     TEST_F(layout_tests, size__matches_c_array) {
-        static_assert(sizeof(int_array) == sizeof(int[4]));
-        static_assert(alignof(int_array) == alignof(int[4]));
+        static_assert(sizeof(int_array) == sizeof(std::int32_t[4]));
+        static_assert(alignof(int_array) == alignof(std::int32_t[4]));
         static_assert(sizeof(string_array) == sizeof(std::string[3]));
 
         SUCCEED();
@@ -379,7 +385,7 @@ namespace containers::array_testing {
         static_assert(
             std::ranges::all_of(
                 arr,
-                [](const int x) -> bool { return x == 0; }
+                [](const std::int32_t x) -> bool { return x == 0; }
             )
         );
 
@@ -433,23 +439,36 @@ namespace containers::array_testing {
     }
 
     TEST_F(constructor_tests, aggregate_initialization__rejects_too_many) {
-        static_assert(brace_constructible<array<int, 2>, int, int>);
-        static_assert(!brace_constructible<array<int, 2>, int, int, int>);
-        static_assert(!brace_constructible<empty_array, int>);
+        static_assert(
+            brace_constructible<
+                array<std::int32_t, 2>,
+                std::int32_t,
+                std::int32_t
+            >
+        );
+        static_assert(
+            !brace_constructible<
+                array<std::int32_t, 2>,
+                std::int32_t,
+                std::int32_t,
+                std::int32_t
+            >
+        );
+        static_assert(!brace_constructible<empty_array, std::int32_t>);
 
         SUCCEED();
     }
 
     TEST_F(constructor_tests, aggregate_initialization__rejects_narrowing) {
-        static_assert(!brace_constructible<array<int, 2>, double>);
-        static_assert(!brace_constructible<array<char, 2>, int>);
+        static_assert(!brace_constructible<array<std::int32_t, 2>, double>);
+        static_assert(!brace_constructible<array<char, 2>, std::int32_t>);
 
         SUCCEED();
     }
 
     TEST_F(constructor_tests, aggregate_initialization__rejects_wrong_type) {
         static_assert(!brace_constructible<int_array, std::string>);
-        static_assert(!brace_constructible<string_array, int>);
+        static_assert(!brace_constructible<string_array, std::int32_t>);
 
         SUCCEED();
     }
@@ -459,25 +478,31 @@ namespace containers::array_testing {
 
         static_assert(arr[0].value == 1);
         static_assert(arr[1].value == 2);
-        static_assert(!brace_constructible<array<struct no_default, 2>, int>);
+        static_assert(
+            !brace_constructible<array<no_default, 2>, std::int32_t>
+        );
 
         SUCCEED();
     }
 
     TEST_F(constructor_tests, aggregate_initialization__explicit_default) {
         static_assert(
-            brace_constructible<array<explicit_default, 2>, int, int>
+            brace_constructible<
+                array<explicit_default, 2>,
+                std::int32_t,
+                std::int32_t
+            >
         );
         static_assert(
-            !brace_constructible<array<struct explicit_default, 2>, int>
+            !brace_constructible<array<explicit_default, 2>, std::int32_t>
         );
 
         SUCCEED();
     }
 
     TEST_F(constructor_tests, aggregate_initialization__moves_rvalues) {
-        auto value = std::make_unique<int>(42);
-        const int* const address = value.get();
+        auto value = std::make_unique<std::int32_t>(42);
+        const std::int32_t* const address = value.get();
 
         const move_only_array arr{std::move(value)};
 
@@ -494,13 +519,15 @@ namespace containers::array_testing {
     }
 
     TEST_F(constructor_tests, aggregate_initialization__const_elements) {
-        constexpr array<const int, 3> arr{1, 2, 3};
+        constexpr array<const std::int32_t, 3> arr{1, 2, 3};
 
         static_assert(arr[2] == 3);
         static_assert(
-            std::is_same_v<decltype(arr.begin()), const int*>
+            std::is_same_v<decltype(arr.begin()), const std::int32_t*>
         );
-        static_assert(!std::is_copy_assignable_v<array<const int, 3>>);
+        static_assert(
+            !std::is_copy_assignable_v<array<const std::int32_t, 3>>
+        );
 
         SUCCEED();
     }
@@ -509,7 +536,10 @@ namespace containers::array_testing {
         [[maybe_unused]]
         constexpr array arr{1, 2, 3};
 
-        static_assert(std::is_same_v<decltype(arr), const array<int, 3>>);
+        static_assert(
+            std::is_same_v<decltype(arr),
+            const array<std::int32_t, 3>>
+        );
 
         [[maybe_unused]]
         const array strings{std::string("a"), std::string("b")};
@@ -521,8 +551,8 @@ namespace containers::array_testing {
     }
 
     TEST_F(constructor_tests, deduction_guide__rejects_mixed_types) {
-        static_assert(deducible<int, int>);
-        static_assert(!deducible<int, double>);
+        static_assert(deducible<std::int32_t, std::int32_t>);
+        static_assert(!deducible<std::int32_t, double>);
 
         SUCCEED();
     }
@@ -556,8 +586,8 @@ namespace containers::array_testing {
     }
 
     TEST_F(constructor_tests, move_constructor__moves) {
-        auto value = std::make_unique<int>(42);
-        const int* const address = value.get();
+        auto value = std::make_unique<std::int32_t>(42);
+        const std::int32_t* const address = value.get();
         move_only_array src_arr{std::move(value)};
 
         const move_only_array dst_arr = std::move(src_arr);
@@ -600,10 +630,10 @@ namespace containers::array_testing {
     }
 
     TEST_F(destructor_tests, destroys_elements) {
-        const auto value = std::make_shared<int>(42);
+        const auto value = std::make_shared<std::int32_t>(42);
 
         {
-            const array<std::shared_ptr<int>, 3> arr{value, value};
+            const array<std::shared_ptr<std::int32_t>, 3> arr{value, value};
 
             EXPECT_EQ(value.use_count(), 3);
         }
@@ -643,8 +673,8 @@ namespace containers::array_testing {
     }
 
     TEST_F(operator_tests, move_assignment__moves) {
-        auto value = std::make_unique<int>(42);
-        const int* const address = value.get();
+        auto value = std::make_unique<std::int32_t>(42);
+        const std::int32_t* const address = value.get();
         move_only_array src_arr{std::move(value)};
         move_only_array dst_arr;
 
@@ -668,11 +698,14 @@ namespace containers::array_testing {
         static_assert(
             std::is_same_v<
                 decltype(std::declval<const int_array&>()[0]),
-                const int&
+                const std::int32_t&
             >
         );
         static_assert(
-            std::is_same_v<decltype(std::declval<int_array&>()[0]), int&>
+            std::is_same_v<
+                decltype(std::declval<int_array&>()[0]),
+                std::int32_t&
+            >
         );
 
         SUCCEED();
@@ -774,9 +807,9 @@ namespace containers::array_testing {
     TEST_F(operator_tests, three_way__signed_integers) {
         expect_orders_like_std_array<signed char>(-1, 1);
         expect_orders_like_std_array<std::int16_t>(-1, 1);
-        expect_orders_like_std_array<int>(
-            std::numeric_limits<int>::min(),
-            std::numeric_limits<int>::max()
+        expect_orders_like_std_array<std::int32_t>(
+            std::numeric_limits<std::int32_t>::min(),
+            std::numeric_limits<std::int32_t>::max()
         );
         expect_orders_like_std_array<std::int64_t>(-1, 1);
     }
@@ -799,9 +832,9 @@ namespace containers::array_testing {
     }
 
     TEST_F(operator_tests, three_way__long_arrays_are_constexpr) {
-        constexpr array<int, 40> lhs{};
-        constexpr array<int, 40> rhs = [] {
-            array<int, 40> result{};
+        constexpr array<std::int32_t, 40> lhs{};
+        constexpr array<std::int32_t, 40> rhs = [] -> array<std::int32_t, 40> {
+            array<std::int32_t, 40> result{};
             result[37] = 1;
             return result;
         }();
@@ -814,8 +847,8 @@ namespace containers::array_testing {
     }
 
     TEST_F(operator_tests, three_way__const_elements) {
-        constexpr array<const int, 2> lhs{1, 2};
-        constexpr array<const int, 2> rhs{1, 3};
+        constexpr array<const std::int32_t, 2> lhs{1, 2};
+        constexpr array<const std::int32_t, 2> rhs{1, 3};
 
         static_assert(lhs < rhs);
 
@@ -860,13 +893,13 @@ namespace containers::array_testing {
         static_assert(
             std::is_same_v<
                 decltype(std::declval<int_array&>().unchecked_at(0)),
-                int&
+                std::int32_t&
             >
         );
         static_assert(
             std::is_same_v<
                 decltype(std::declval<const int_array&>().unchecked_at(0)),
-                const int&
+                const std::int32_t&
             >
         );
 
@@ -943,8 +976,8 @@ namespace containers::array_testing {
 
     TEST_F(method_tests, try_at__does_not_copy) {
         move_only_array arr{
-            std::make_unique<int>(1),
-            std::make_unique<int>(2)
+            std::make_unique<std::int32_t>(1),
+            std::make_unique<std::int32_t>(2)
         };
 
         const auto element = arr.try_at(1);
@@ -976,13 +1009,13 @@ namespace containers::array_testing {
         static_assert(
             std::is_same_v<
                 decltype(std::declval<int_array&>().try_at(0)),
-                std::optional<std::reference_wrapper<int>>
+                std::optional<std::reference_wrapper<std::int32_t>>
             >
         );
         static_assert(
             std::is_same_v<
                 decltype(std::declval<const int_array&>().try_at(0)),
-                std::optional<std::reference_wrapper<const int>>
+                std::optional<std::reference_wrapper<const std::int32_t>>
             >
         );
 
@@ -1032,12 +1065,15 @@ namespace containers::array_testing {
 
     TEST_F(method_tests, at__return_types) {
         static_assert(
-            std::is_same_v<decltype(std::declval<int_array&>().at(0)), int&>
+            std::is_same_v<
+                decltype(std::declval<int_array&>().at(0)),
+                std::int32_t&
+            >
         );
         static_assert(
             std::is_same_v<
                 decltype(std::declval<const int_array&>().at(0)),
-                const int&
+                const std::int32_t&
             >
         );
 
@@ -1080,12 +1116,15 @@ namespace containers::array_testing {
 
     TEST_F(method_tests, front__return_types) {
         static_assert(
-            std::is_same_v<decltype(std::declval<int_array&>().front()), int&>
+            std::is_same_v<
+                decltype(std::declval<int_array&>().front()),
+                std::int32_t&
+            >
         );
         static_assert(
             std::is_same_v<
                 decltype(std::declval<const int_array&>().front()),
-                const int&
+                const std::int32_t&
             >
         );
 
@@ -1107,13 +1146,13 @@ namespace containers::array_testing {
         static_assert(
             std::is_same_v<
                 decltype(std::declval<int_array&>().unchecked_front()),
-                int&
+                std::int32_t&
             >
         );
         static_assert(
             std::is_same_v<
                 decltype(std::declval<const int_array&>().unchecked_front()),
-                const int&
+                const std::int32_t&
             >
         );
 
@@ -1192,8 +1231,8 @@ namespace containers::array_testing {
 
     TEST_F(method_tests, try_front__does_not_copy) {
         move_only_array arr{
-            std::make_unique<int>(1),
-            std::make_unique<int>(2)
+            std::make_unique<std::int32_t>(1),
+            std::make_unique<std::int32_t>(2)
         };
 
         const auto element = arr.try_front();
@@ -1213,13 +1252,13 @@ namespace containers::array_testing {
         static_assert(
             std::is_same_v<
                 decltype(std::declval<int_array&>().try_front()),
-                std::optional<std::reference_wrapper<int>>
+                std::optional<std::reference_wrapper<std::int32_t>>
             >
         );
         static_assert(
             std::is_same_v<
                 decltype(std::declval<const int_array&>().try_front()),
-                std::optional<std::reference_wrapper<const int>>
+                std::optional<std::reference_wrapper<const std::int32_t>>
             >
         );
 
@@ -1250,12 +1289,15 @@ namespace containers::array_testing {
 
     TEST_F(method_tests, back__return_types) {
         static_assert(
-            std::is_same_v<decltype(std::declval<int_array&>().back()), int&>
+            std::is_same_v<
+                decltype(std::declval<int_array&>().back()),
+                std::int32_t&
+            >
         );
         static_assert(
             std::is_same_v<
                 decltype(std::declval<const int_array&>().back()),
-                const int&
+                const std::int32_t&
             >
         );
 
@@ -1277,13 +1319,13 @@ namespace containers::array_testing {
         static_assert(
             std::is_same_v<
                 decltype(std::declval<int_array&>().unchecked_back()),
-                int&
+                std::int32_t&
             >
         );
         static_assert(
             std::is_same_v<
                 decltype(std::declval<const int_array&>().unchecked_back()),
-                const int&
+                const std::int32_t&
             >
         );
 
@@ -1362,8 +1404,8 @@ namespace containers::array_testing {
 
     TEST_F(method_tests, try_back__does_not_copy) {
         move_only_array arr{
-            std::make_unique<int>(1),
-            std::make_unique<int>(2)
+            std::make_unique<std::int32_t>(1),
+            std::make_unique<std::int32_t>(2)
         };
 
         const auto element = arr.try_back();
@@ -1383,13 +1425,13 @@ namespace containers::array_testing {
         static_assert(
             std::is_same_v<
                 decltype(std::declval<int_array&>().try_back()),
-                std::optional<std::reference_wrapper<int>>
+                std::optional<std::reference_wrapper<std::int32_t>>
             >
         );
         static_assert(
             std::is_same_v<
                 decltype(std::declval<const int_array&>().try_back()),
-                std::optional<std::reference_wrapper<const int>>
+                std::optional<std::reference_wrapper<const std::int32_t>>
             >
         );
 
@@ -1428,13 +1470,13 @@ namespace containers::array_testing {
         static_assert(
             std::is_same_v<
                 decltype(std::declval<int_array&>().as_span()),
-                std::span<int, 4>
+                std::span<std::int32_t, 4>
             >
         );
         static_assert(
             std::is_same_v<
                 decltype(std::declval<const int_array&>().as_span()),
-                std::span<const int, 4>
+                std::span<const std::int32_t, 4>
             >
         );
         static_assert(values.as_span()[2] == 4);
@@ -1466,13 +1508,13 @@ namespace containers::array_testing {
         static_assert(
             std::is_same_v<
                 decltype(std::declval<const int_array&>().begin()),
-                const int*
+                const std::int32_t*
             >
         );
         static_assert(
             std::is_same_v<
                 decltype(std::declval<int_array&>().cbegin()),
-                const int*
+                const std::int32_t*
             >
         );
 
@@ -1593,8 +1635,8 @@ namespace containers::array_testing {
     }
 
     TEST_F(method_tests, swap__friend_exchanges_elements) {
-        move_only_array lhs{std::make_unique<int>(1)};
-        move_only_array rhs{std::make_unique<int>(2)};
+        move_only_array lhs{std::make_unique<std::int32_t>(1)};
+        move_only_array rhs{std::make_unique<std::int32_t>(2)};
 
         using std::swap;
         swap(lhs, rhs);
@@ -1649,7 +1691,7 @@ namespace containers::array_testing {
         static_assert(
             std::is_same_v<
                 decltype(containers::get<0>(std::declval<int_array&>())),
-                int&
+                std::int32_t&
             >
         );
         static_assert(
@@ -1657,13 +1699,13 @@ namespace containers::array_testing {
                 decltype(
                     containers::get<0>(std::declval<const int_array&>())
                 ),
-                const int&
+                const std::int32_t&
             >
         );
         static_assert(
             std::is_same_v<
                 decltype(containers::get<0>(std::declval<int_array>())),
-                int&&
+                std::int32_t&&
             >
         );
         static_assert(
@@ -1671,7 +1713,7 @@ namespace containers::array_testing {
                 decltype(
                     containers::get<0>(std::declval<const int_array>())
                 ),
-                const int&&
+                const std::int32_t&&
             >
         );
 
@@ -1679,9 +1721,11 @@ namespace containers::array_testing {
     }
 
     TEST_F(function_tests, get__moves_from_rvalue) {
-        move_only_array arr{std::make_unique<int>(42)};
+        move_only_array arr{std::make_unique<std::int32_t>(42)};
 
-        const std::unique_ptr<int> value = containers::get<0>(std::move(arr));
+        const std::unique_ptr<std::int32_t> value = containers::get<0>(
+            std::move(arr)
+        );
 
         EXPECT_EQ(*value, 42);
         EXPECT_EQ(arr[0], nullptr);
@@ -1696,7 +1740,7 @@ namespace containers::array_testing {
     }
 
     TEST_F(function_tests, tuple_element__is_t) {
-        static_assert(std::is_same_v<std::tuple_element_t<0, int_array>, int>);
+        static_assert(std::is_same_v<std::tuple_element_t<0, int_array>, std::int32_t>);
         static_assert(
             std::is_same_v<
                 std::tuple_element_t<2, const string_array>,
@@ -1729,17 +1773,20 @@ namespace containers::array_testing {
     }
 
     TEST_F(function_tests, to_array__copies_c_array) {
-        constexpr int raw[] = {5, 6, 7};
-        constexpr auto arr = to_array(raw);
+        constexpr std::int32_t raw[] = {5, 6, 7};
+        constexpr array<std::int32_t, 3> arr = to_array(raw);
 
-        static_assert(std::is_same_v<decltype(arr), const array<int, 3>>);
+        static_assert(
+            std::is_same_v<decltype(arr),
+            const array<std::int32_t, 3>>
+        );
         static_assert(arr == array{5, 6, 7});
 
         SUCCEED();
     }
 
     TEST_F(function_tests, to_array__copies_string_literal) {
-        constexpr auto arr = to_array("hi");
+        constexpr array<char, 3> arr = to_array("hi");
 
         static_assert(std::is_same_v<decltype(arr), const array<char, 3>>);
         static_assert(arr == array{'h', 'i', '\0'});
@@ -1748,9 +1795,9 @@ namespace containers::array_testing {
     }
 
     TEST_F(function_tests, to_array__moves_c_array) {
-        std::unique_ptr<int> raw[] = {
-            std::make_unique<int>(1),
-            std::make_unique<int>(2)
+        std::unique_ptr<std::int32_t> raw[] = {
+            std::make_unique<std::int32_t>(1),
+            std::make_unique<std::int32_t>(2)
         };
 
         const auto arr = containers::to_array(std::move(raw));
