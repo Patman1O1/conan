@@ -46,33 +46,36 @@ namespace containers::circular_array_testing {
         class iterator_tests : public ::testing::Test {};
 
         // ── Type Aliases ────────────────────────────────────────────────────
-        using int_array = circular_array<int, 5>;
+        using int_array = circular_array<std::int32_t, 5>;
 
-        using empty_array = circular_array<int, 0>;
+        using empty_array = circular_array<std::int32_t, 0>;
 
         using string_array = circular_array<std::string, 3>;
 
-        using move_only_array = circular_array<std::unique_ptr<int>, 2>;
+        using move_only_array = circular_array<std::unique_ptr<
+                                    std::int32_t>,
+                                    2
+                                >;
 
         // ── `struct less_only` Definition ───────────────────────────────────
         // Has `<` but not `<=>`, so it is ordered with `<`.
         struct less_only {
             // ── Fields ──────────────────────────────────────────────────────
-            int value;
+            std::int32_t value;
 
             // ── Operators ───────────────────────────────────────────────────
             [[nodiscard]]
             friend constexpr auto operator<(
-                const struct less_only& lhs,
-                const struct less_only& rhs
+                const less_only& lhs,
+                const less_only& rhs
             ) noexcept -> bool {
                 return lhs.value < rhs.value;
             }
 
             [[nodiscard]]
             friend constexpr auto operator==(
-                const struct less_only& lhs,
-                const struct less_only& rhs
+                const less_only& lhs,
+                const less_only& rhs
             ) noexcept -> bool {
                 return lhs.value == rhs.value;
             }
@@ -82,17 +85,19 @@ namespace containers::circular_array_testing {
         // Has neither `==`, `<` nor `<=>`.
         struct unordered {
             // ── Fields ──────────────────────────────────────────────────────
-            int value;
+            std::int32_t value;
         };
 
         // ── `struct no_default` Definition ──────────────────────────────────
-        // Can only be made from an `int`.
+        // Can only be made from an `std::int32_t`.
         struct no_default {
             // ── Fields ──────────────────────────────────────────────────────
-            int value;
+            std::int32_t value;
 
             // ── Constructors ────────────────────────────────────────────────
-            constexpr no_default(const int value) noexcept : value(value) {}
+            constexpr no_default(
+                const std::int32_t value
+            ) noexcept : value(value) {}
         };
 
         // ── `struct explicit_default` Definition ────────────────────────────
@@ -100,28 +105,30 @@ namespace containers::circular_array_testing {
         // elements left without a value.
         struct explicit_default {
             // ── Fields ──────────────────────────────────────────────────────
-            int value;
+            std::int32_t value;
 
             // ── Constructors ────────────────────────────────────────────────
             explicit constexpr explicit_default() noexcept : value(0) {}
 
-            constexpr explicit_default(const int value) noexcept
-                : value(value) {}
+            constexpr explicit_default(
+                const std::int32_t value
+            ) noexcept : value(value) {}
         };
 
         // ── `struct tagged` Definition ──────────────────────────────────────
         // Sorts by `key` only, so `tag` shows whether a sort was stable.
         struct tagged {
             // ── Fields ──────────────────────────────────────────────────────
-            int key;
+            std::int32_t key;
 
+            [[maybe_unused]]
             char tag;
 
             // ── Operators ───────────────────────────────────────────────────
             [[nodiscard]]
             friend constexpr auto operator==(
-                const struct tagged&,
-                const struct tagged&
+                const tagged&,
+                const tagged&
             ) noexcept -> bool = default;
         };
 
@@ -131,18 +138,18 @@ namespace containers::circular_array_testing {
             // ── Constructors ────────────────────────────────────────────────
             throwing_move() = default;
 
-            throwing_move(const struct throwing_move&) = default;
+            throwing_move(const throwing_move&) = default;
 
-            throwing_move(struct throwing_move&&) noexcept(false) {}
+            throwing_move(throwing_move&&) noexcept(false) {}
 
             // ── Operators ───────────────────────────────────────────────────
             auto operator=(
-                const struct throwing_move&
-            ) -> struct throwing_move& = default;
+                const throwing_move&
+            ) -> throwing_move& = default;
 
             auto operator=(
-                struct throwing_move&&
-            ) noexcept(false) -> struct throwing_move& {
+                throwing_move&&
+            ) noexcept(false) -> throwing_move& {
                 return *this;
             }
         };
@@ -152,7 +159,7 @@ namespace containers::circular_array_testing {
 
         // `values` rotated so that it starts at 2, which puts the last two
         // elements at the start of the buffer.
-        constexpr int_array rotated = [] {
+        constexpr int_array rotated = [] -> int_array {
             int_array result = values;
             result.rotate_left(2);
             return result;
@@ -181,7 +188,7 @@ namespace containers::circular_array_testing {
 
     // ── Type Alias Tests ────────────────────────────────────────────────────
     TEST_F(type_alias_tests, value_type__is_t) {
-        static_assert(std::is_same_v<int_array::value_type, int>);
+        static_assert(std::is_same_v<int_array::value_type, std::int32_t>);
         static_assert(std::is_same_v<string_array::value_type, std::string>);
 
         SUCCEED();
@@ -202,16 +209,20 @@ namespace containers::circular_array_testing {
     }
 
     TEST_F(type_alias_tests, pointer__is_value_pointer) {
-        static_assert(std::is_same_v<int_array::pointer, int*>);
-        static_assert(std::is_same_v<int_array::const_pointer, const int*>);
+        static_assert(
+            std::is_same_v<int_array::pointer, std::int32_t*>
+        );
+        static_assert(
+            std::is_same_v<int_array::const_pointer, const std::int32_t*>
+        );
 
         SUCCEED();
     }
 
     TEST_F(type_alias_tests, reference__is_value_reference) {
-        static_assert(std::is_same_v<int_array::reference, int&>);
+        static_assert(std::is_same_v<int_array::reference, std::int32_t&>);
         static_assert(
-            std::is_same_v<int_array::const_reference, const int&>
+            std::is_same_v<int_array::const_reference, const std::int32_t&>
         );
 
         SUCCEED();
@@ -219,16 +230,22 @@ namespace containers::circular_array_testing {
 
     TEST_F(type_alias_tests, iterator__references) {
         static_assert(
-            std::is_same_v<std::iter_reference_t<int_array::iterator>, int&>
+            std::is_same_v<
+                std::iter_reference_t<int_array::iterator>,
+                std::int32_t&
+            >
         );
         static_assert(
             std::is_same_v<
                 std::iter_reference_t<int_array::const_iterator>,
-                const int&
+                const std::int32_t&
             >
         );
         static_assert(
-            std::is_same_v<std::iter_value_t<int_array::const_iterator>, int>
+            std::is_same_v<
+                std::iter_value_t<int_array::const_iterator>,
+                std::int32_t
+            >
         );
 
         SUCCEED();
@@ -314,14 +331,18 @@ namespace containers::circular_array_testing {
         constexpr int_array arr;
         constexpr int_array braced{};
 
-        static_assert(std::ranges::all_of(arr, [](int x) { return x == 0; }));
+        static_assert(
+            std::ranges::all_of(
+                arr, [](const std::int32_t x) -> bool { return x == 0; }
+            )
+        );
         static_assert(braced == arr);
 
         SUCCEED();
     }
 
     TEST_F(constructor_tests, default_constructor__explicit_default) {
-        const circular_array<struct explicit_default, 2> arr;
+        constexpr circular_array<explicit_default, 2> arr;
 
         EXPECT_EQ(arr[0].value, 0);
         EXPECT_EQ(arr[1].value, 0);
@@ -354,36 +375,46 @@ namespace containers::circular_array_testing {
 
     TEST_F(constructor_tests, value_constructor__rejects_too_many) {
         static_assert(
-            !std::is_constructible_v<circular_array<int, 2>, int, int, int>
+            !std::is_constructible_v<
+                circular_array<std::int32_t, 2>,
+                std::int32_t,
+                std::int32_t,
+                std::int32_t
+            >
         );
-        static_assert(!std::is_constructible_v<empty_array, int>);
+        static_assert(!std::is_constructible_v<empty_array, std::int32_t>);
 
         SUCCEED();
     }
 
     TEST_F(constructor_tests, value_constructor__rejects_narrowing) {
         static_assert(
-            !std::is_constructible_v<circular_array<int, 2>, double>
+            !std::is_constructible_v<circular_array<std::int32_t, 2>, double>
         );
-        static_assert(!std::is_constructible_v<circular_array<char, 2>, int>);
+        static_assert(
+            !std::is_constructible_v<circular_array<char, 2>, std::int32_t>
+        );
 
         SUCCEED();
     }
 
     TEST_F(constructor_tests, value_constructor__rejects_wrong_type) {
         static_assert(!std::is_constructible_v<int_array, std::string>);
-        static_assert(!std::is_constructible_v<string_array, int>);
+        static_assert(!std::is_constructible_v<string_array, std::int32_t>);
 
         SUCCEED();
     }
 
     TEST_F(constructor_tests, value_constructor__without_default) {
-        constexpr circular_array<struct no_default, 2> arr{1, 2};
+        constexpr circular_array<no_default, 2> arr{1, 2};
 
         static_assert(arr[0].value == 1);
         static_assert(arr[1].value == 2);
         static_assert(
-            !std::is_constructible_v<circular_array<struct no_default, 2>, int>
+            !std::is_constructible_v<
+                circular_array<no_default, 2>,
+                std::int32_t
+            >
         );
 
         SUCCEED();
@@ -392,15 +423,15 @@ namespace containers::circular_array_testing {
     TEST_F(constructor_tests, value_constructor__explicit_default) {
         static_assert(
             std::is_constructible_v<
-                circular_array<struct explicit_default, 2>,
-                int,
-                int
+                circular_array<explicit_default, 2>,
+                std::int32_t,
+                std::int32_t
             >
         );
         static_assert(
             !std::is_constructible_v<
-                circular_array<struct explicit_default, 2>,
-                int
+                circular_array<explicit_default, 2>,
+                std::int32_t
             >
         );
 
@@ -408,8 +439,8 @@ namespace containers::circular_array_testing {
     }
 
     TEST_F(constructor_tests, value_constructor__moves_rvalues) {
-        auto value = std::make_unique<int>(42);
-        const int* const address = value.get();
+        auto value = std::make_unique<std::int32_t>(42);
+        const std::int32_t* const address = value.get();
 
         const move_only_array arr{std::move(value)};
 
@@ -419,7 +450,13 @@ namespace containers::circular_array_testing {
     }
 
     TEST_F(constructor_tests, value_constructor__is_nothrow) {
-        static_assert(std::is_nothrow_constructible_v<int_array, int, int>);
+        static_assert(
+            std::is_nothrow_constructible_v<
+                int_array,
+                std::int32_t,
+                std::int32_t
+            >
+        );
         static_assert(
             !std::is_nothrow_constructible_v<string_array, const char*>
         );
@@ -428,10 +465,14 @@ namespace containers::circular_array_testing {
     }
 
     TEST_F(constructor_tests, deduction_guide__deduces_type_and_size) {
+        [[maybe_unused]]
         constexpr circular_array arr{1, 2, 3};
 
         static_assert(
-            std::is_same_v<decltype(arr), const circular_array<int, 3>>
+            std::is_same_v<
+                decltype(arr),
+                const circular_array<std::int32_t, 3>
+            >
         );
 
         SUCCEED();
@@ -466,8 +507,8 @@ namespace containers::circular_array_testing {
     }
 
     TEST_F(constructor_tests, move_constructor__moves) {
-        auto value = std::make_unique<int>(42);
-        const int* const address = value.get();
+        auto value = std::make_unique<std::int32_t>(42);
+        const std::int32_t* const address = value.get();
         move_only_array src_arr{std::move(value)};
 
         const move_only_array dst_arr = std::move(src_arr);
@@ -483,7 +524,7 @@ namespace containers::circular_array_testing {
         static_assert(arr.size() == 0);
         static_assert(
             std::is_default_constructible_v<
-                circular_array<struct no_default, 0>
+                circular_array<no_default, 0>
             >
         );
 
@@ -504,10 +545,13 @@ namespace containers::circular_array_testing {
     }
 
     TEST_F(destructor_tests, destroys_elements) {
-        const auto value = std::make_shared<int>(42);
+        const auto value = std::make_shared<std::int32_t>(42);
 
         {
-            const circular_array<std::shared_ptr<int>, 3> arr{value, value};
+            const circular_array<
+                std::shared_ptr<std::int32_t>,
+                3
+            > arr{value, value};
 
             EXPECT_EQ(value.use_count(), 3);
         }
@@ -532,8 +576,8 @@ namespace containers::circular_array_testing {
     }
 
     TEST_F(operator_tests, move_assignment__moves) {
-        auto value = std::make_unique<int>(42);
-        const int* const address = value.get();
+        auto value = std::make_unique<std::int32_t>(42);
+        const std::int32_t* const address = value.get();
         move_only_array src_arr{std::move(value)};
         move_only_array dst_arr;
 
@@ -555,7 +599,7 @@ namespace containers::circular_array_testing {
     TEST_F(operator_tests, subscript__wraps) {
         static_assert(values[5] == 0);
         static_assert(values[7] == 2);
-        static_assert(values[5 * 1000 + 3] == 3);
+        static_assert(values[(5 * 1000) + 3] == 3);
         static_assert(values[std::numeric_limits<std::size_t>::max()] ==
                       values[std::numeric_limits<std::size_t>::max() % 5]);
 
@@ -576,11 +620,14 @@ namespace containers::circular_array_testing {
         static_assert(
             std::is_same_v<
                 decltype(std::declval<const int_array&>()[0]),
-                const int&
+                const std::int32_t&
             >
         );
         static_assert(
-            std::is_same_v<decltype(std::declval<int_array&>()[0]), int&>
+            std::is_same_v<
+                decltype(std::declval<int_array&>()[0]),
+                std::int32_t&
+            >
         );
 
         SUCCEED();
@@ -596,7 +643,7 @@ namespace containers::circular_array_testing {
 
     TEST_F(operator_tests, equality__ignores_where_buffer_starts) {
         // The same elements in the same order, starting at different slots.
-        constexpr int_array other = [] {
+        constexpr int_array other = [] -> int_array {
             int_array result{4, 0, 1, 2, 3};
             result.rotate_left();
             return result;
@@ -616,7 +663,7 @@ namespace containers::circular_array_testing {
 
     TEST_F(operator_tests, equality__not_comparable) {
         static_assert(
-            !std::equality_comparable<circular_array<struct unordered, 2>>
+            !std::equality_comparable<circular_array<unordered, 2>>
         );
 
         SUCCEED();
@@ -637,7 +684,7 @@ namespace containers::circular_array_testing {
     }
 
     TEST_F(operator_tests, three_way__weak_ordering) {
-        using less_array = circular_array<struct less_only, 2>;
+        using less_array = circular_array<less_only, 2>;
         constexpr less_array lhs{1, 2};
         constexpr less_array rhs{1, 3};
 
@@ -652,15 +699,15 @@ namespace containers::circular_array_testing {
 
     TEST_F(operator_tests, three_way__partial_ordering) {
         constexpr double nan = std::numeric_limits<double>::quiet_NaN();
-        const circular_array<double, 2> lhs{1.0, nan};
-        const circular_array<double, 2> rhs{1.0, 2.0};
+        constexpr circular_array lhs{1.0, nan};
+        constexpr circular_array rhs{1.0, 2.0};
 
         EXPECT_EQ(lhs <=> rhs, std::partial_ordering::unordered);
     }
 
     TEST_F(operator_tests, three_way__not_comparable) {
         static_assert(
-            !std::three_way_comparable<circular_array<struct unordered, 2>>
+            !std::three_way_comparable<circular_array<unordered, 2>>
         );
 
         SUCCEED();
@@ -696,13 +743,13 @@ namespace containers::circular_array_testing {
         static_assert(
             std::is_same_v<
                 decltype(std::declval<int_array&>().unchecked_at(0)),
-                int&
+                std::int32_t&
             >
         );
         static_assert(
             std::is_same_v<
                 decltype(std::declval<const int_array&>().unchecked_at(0)),
-                const int&
+                const std::int32_t&
             >
         );
 
@@ -723,7 +770,7 @@ namespace containers::circular_array_testing {
         static_assert(rotated.unchecked_at(4) == 1);
         static_assert(rotated.unchecked_at(5) == 2);
 
-        constexpr int_array arr = [] {
+        constexpr int_array arr = [] -> int_array {
             int_array result = rotated;
             result.unchecked_at(2) = 9;
             return result;
@@ -774,8 +821,8 @@ namespace containers::circular_array_testing {
 
     TEST_F(method_tests, try_at__does_not_copy) {
         move_only_array arr{
-            std::make_unique<int>(1),
-            std::make_unique<int>(2)
+            std::make_unique<std::int32_t>(1),
+            std::make_unique<std::int32_t>(2)
         };
 
         const auto element = arr.try_at(1);
@@ -809,13 +856,13 @@ namespace containers::circular_array_testing {
         static_assert(
             std::is_same_v<
                 decltype(std::declval<int_array&>().try_at(0)),
-                std::optional<std::reference_wrapper<int>>
+                std::optional<std::reference_wrapper<std::int32_t>>
             >
         );
         static_assert(
             std::is_same_v<
                 decltype(std::declval<const int_array&>().try_at(0)),
-                std::optional<std::reference_wrapper<const int>>
+                std::optional<std::reference_wrapper<const std::int32_t>>
             >
         );
 
@@ -920,25 +967,25 @@ namespace containers::circular_array_testing {
         static_assert(
             std::is_same_v<
                 decltype(std::declval<int_array&>().unchecked_front()),
-                int&
+                std::int32_t&
             >
         );
         static_assert(
             std::is_same_v<
                 decltype(std::declval<const int_array&>().unchecked_front()),
-                const int&
+                const std::int32_t&
             >
         );
         static_assert(
             std::is_same_v<
                 decltype(std::declval<int_array&>().unchecked_back()),
-                int&
+                std::int32_t&
             >
         );
         static_assert(
             std::is_same_v<
                 decltype(std::declval<const int_array&>().unchecked_back()),
-                const int&
+                const std::int32_t&
             >
         );
 
@@ -1015,25 +1062,25 @@ namespace containers::circular_array_testing {
         static_assert(
             std::is_same_v<
                 decltype(std::declval<int_array&>().try_front()),
-                std::optional<std::reference_wrapper<int>>
+                std::optional<std::reference_wrapper<std::int32_t>>
             >
         );
         static_assert(
             std::is_same_v<
                 decltype(std::declval<const int_array&>().try_front()),
-                std::optional<std::reference_wrapper<const int>>
+                std::optional<std::reference_wrapper<const std::int32_t>>
             >
         );
         static_assert(
             std::is_same_v<
                 decltype(std::declval<int_array&>().try_back()),
-                std::optional<std::reference_wrapper<int>>
+                std::optional<std::reference_wrapper<std::int32_t>>
             >
         );
         static_assert(
             std::is_same_v<
                 decltype(std::declval<const int_array&>().try_back()),
-                std::optional<std::reference_wrapper<const int>>
+                std::optional<std::reference_wrapper<const std::int32_t>>
             >
         );
 
@@ -1136,11 +1183,11 @@ namespace containers::circular_array_testing {
         int_array arr = rotated;
 
         EXPECT_THAT(
-            std::vector<int>(arr.rbegin(), arr.rend()),
+            std::vector(arr.rbegin(), arr.rend()),
             ::testing::ElementsAre(1, 0, 4, 3, 2)
         );
         EXPECT_THAT(
-            std::vector<int>(arr.crbegin(), arr.crend()),
+            std::vector(arr.crbegin(), arr.crend()),
             ::testing::ElementsAre(1, 0, 4, 3, 2)
         );
 
@@ -1195,7 +1242,7 @@ namespace containers::circular_array_testing {
 
     TEST_F(method_tests, rotate_left__does_not_move_elements) {
         int_array arr = values;
-        const int* const address = &arr[3];
+        const std::int32_t* const address = &arr[3];
 
         arr.rotate_left(2);
 
@@ -1238,9 +1285,9 @@ namespace containers::circular_array_testing {
     }
 
     TEST_F(method_tests, push_back__keeps_latest) {
-        circular_array<int, 3> arr{};
+        circular_array<std::int32_t, 3> arr{};
 
-        for (int i = 1; i <= 7; ++i) {
+        for (std::int32_t i = 1; i <= 7; ++i) {
             arr.push_back(i);
         }
 
@@ -1249,10 +1296,10 @@ namespace containers::circular_array_testing {
 
     TEST_F(method_tests, push_back__moves) {
         move_only_array arr{
-            std::make_unique<int>(1),
-            std::make_unique<int>(2)
+            std::make_unique<std::int32_t>(1),
+            std::make_unique<std::int32_t>(2)
         };
-        auto value = std::make_unique<int>(3);
+        auto value = std::make_unique<std::int32_t>(3);
 
         arr.push_back(std::move(value));
 
@@ -1272,9 +1319,9 @@ namespace containers::circular_array_testing {
     }
 
     TEST_F(method_tests, push_front__keeps_latest) {
-        circular_array<int, 3> arr{};
+        circular_array<std::int32_t, 3> arr{};
 
-        for (int i = 1; i <= 7; ++i) {
+        for (std::int32_t i = 1; i <= 7; ++i) {
             arr.push_front(i);
         }
 
@@ -1284,7 +1331,7 @@ namespace containers::circular_array_testing {
     TEST_F(method_tests, make_contiguous__returns_elements_in_order) {
         int_array arr = rotated;
 
-        const std::span<int, 5> elements = arr.make_contiguous();
+        const std::span<std::int32_t, 5> elements = arr.make_contiguous();
 
         EXPECT_THAT(elements, ::testing::ElementsAre(2, 3, 4, 0, 1));
         EXPECT_EQ(arr, rotated);
@@ -1327,8 +1374,8 @@ namespace containers::circular_array_testing {
     }
 
     TEST_F(method_tests, swap__free_function) {
-        move_only_array lhs{std::make_unique<int>(1)};
-        move_only_array rhs{std::make_unique<int>(2)};
+        move_only_array lhs{std::make_unique<std::int32_t>(1)};
+        move_only_array rhs{std::make_unique<std::int32_t>(2)};
         rhs.rotate_left();
 
         using std::swap;
@@ -1388,13 +1435,14 @@ namespace containers::circular_array_testing {
 
     TEST_F(method_tests, sort__move_only) {
         move_only_array arr{
-            std::make_unique<int>(2),
-            std::make_unique<int>(1)
+            std::make_unique<std::int32_t>(2),
+            std::make_unique<std::int32_t>(1)
         };
 
-        arr.sort(std::ranges::less(), [](const std::unique_ptr<int>& p) {
-            return *p;
-        });
+        arr.sort(
+            std::ranges::less(),
+            [](const std::unique_ptr<std::int32_t>& p
+        ) -> std::int32_t { return *p; });
 
         EXPECT_EQ(*arr[0], 1);
         EXPECT_EQ(*arr[1], 2);
@@ -1411,9 +1459,9 @@ namespace containers::circular_array_testing {
 
     TEST_F(method_tests, sort__requires_sortable) {
         static_assert(
-            !sortable_by_default<circular_array<struct unordered, 2>>
+            !sortable_by_default<circular_array<unordered, 2>>
         );
-        static_assert(sortable_by_value<circular_array<struct unordered, 2>>);
+        static_assert(sortable_by_value<circular_array<unordered, 2>>);
 
         SUCCEED();
     }
@@ -1421,13 +1469,13 @@ namespace containers::circular_array_testing {
     TEST_F(method_tests, stable_sort__keeps_equal_elements_in_order) {
         // Logical order a, b, c, d, e, f, but the buffer starts at d, so a
         // sort that ignored the rotation would put d before a.
-        circular_array<struct tagged, 6> arr{
-            tagged{1, 'd'},
-            tagged{0, 'e'},
-            tagged{1, 'f'},
-            tagged{1, 'a'},
-            tagged{0, 'b'},
-            tagged{0, 'c'}
+        circular_array arr{
+            tagged{.key=1, .tag='d'},
+            tagged{.key=0, .tag='e'},
+            tagged{.key=1, .tag='f'},
+            tagged{.key=1, .tag='a'},
+            tagged{.key=0, .tag='b'},
+            tagged{.key=0, .tag='c'}
         };
         arr.rotate_left(3);
 
@@ -1436,12 +1484,12 @@ namespace containers::circular_array_testing {
         EXPECT_THAT(
             arr,
             ::testing::ElementsAre(
-                tagged{0, 'b'},
-                tagged{0, 'c'},
-                tagged{0, 'e'},
-                tagged{1, 'a'},
-                tagged{1, 'd'},
-                tagged{1, 'f'}
+                tagged{.key = 0, .tag = 'b'},
+                tagged{.key = 0, .tag = 'c'},
+                tagged{.key = 0, .tag = 'e'},
+                tagged{.key = 1, .tag = 'a'},
+                tagged{.key = 1, .tag = 'd'},
+                tagged{.key = 1, .tag = 'f'}
             )
         );
     }
@@ -1472,9 +1520,11 @@ namespace containers::circular_array_testing {
     }
 
     TEST_F(iterator_tests, is_writable_unless_const) {
-        static_assert(std::indirectly_writable<int_array::iterator, int>);
         static_assert(
-            !std::indirectly_writable<int_array::const_iterator, int>
+            std::indirectly_writable<int_array::iterator, std::int32_t>
+        );
+        static_assert(
+            !std::indirectly_writable<int_array::const_iterator, std::int32_t>
         );
 
         SUCCEED();
@@ -1523,7 +1573,7 @@ namespace containers::circular_array_testing {
 
     TEST_F(iterator_tests, arithmetic) {
         int_array arr = rotated;
-        int_array::iterator it = arr.begin();
+        auto it = arr.begin();
 
         EXPECT_EQ(*(it + 3), 0);
         EXPECT_EQ(*(3 + it), 0);
@@ -1543,7 +1593,7 @@ namespace containers::circular_array_testing {
 
     TEST_F(iterator_tests, increment_decrement) {
         int_array arr = rotated;
-        int_array::iterator it = arr.begin();
+        auto it = arr.begin();
 
         EXPECT_EQ(*it++, 2);
         EXPECT_EQ(*it, 3);
