@@ -307,6 +307,87 @@ namespace containers::vector_testing {
             }
         };
 
+        // ── `class class_pointer` Definition ────────────────────────────────
+        // A pointer that is a class, like the ones for shared memory. It
+        // never converts to or from a `T*` by itself, and using a null one to
+        // reach an element fails the test.
+        template<typename T>
+        class class_pointer {
+        private:
+            // ── Fields ──────────────────────────────────────────────────────
+            T* address_ = nullptr;
+
+        public:
+            // ── Type Aliases ────────────────────────────────────────────────
+            using element_type = T;
+
+            using difference_type = std::ptrdiff_t;
+
+            // ── Constructors ────────────────────────────────────────────────
+            class_pointer() noexcept = default;
+
+            class_pointer(std::nullptr_t) noexcept {}
+
+            explicit class_pointer(T* const address) noexcept
+                : address_(address) {}
+
+            // ── Operators ───────────────────────────────────────────────────
+            [[nodiscard]]
+            auto operator->() const noexcept -> T* {
+                EXPECT_NE(this->address_, nullptr);
+                return this->address_;
+            }
+
+            [[nodiscard]]
+            auto operator*() const noexcept -> T& {
+                return *this->operator->();
+            }
+
+            [[nodiscard]]
+            explicit operator bool() const noexcept {
+                return this->address_ != nullptr;
+            }
+
+            [[nodiscard]]
+            friend auto operator==(
+                const class_pointer&,
+                const class_pointer&
+            ) noexcept -> bool = default;
+        };
+
+        // ── `struct class_pointer_allocator` Definition ─────────────────────
+        // Hands out `class_pointer`s. `live` counts elements allocated and
+        // not yet freed.
+        template<typename T>
+        struct class_pointer_allocator {
+            // ── Type Aliases ────────────────────────────────────────────────
+            using value_type = T;
+
+            using pointer = class_pointer<T>;
+
+            // ── Fields ──────────────────────────────────────────────────────
+            static inline std::ptrdiff_t live = 0;
+
+            // ── Operators ───────────────────────────────────────────────────
+            [[nodiscard]]
+            friend auto operator==(
+                const struct class_pointer_allocator&,
+                const struct class_pointer_allocator&
+            ) noexcept -> bool = default;
+
+            // ── Methods ─────────────────────────────────────────────────────
+            [[nodiscard]]
+            auto allocate(const std::size_t n) -> pointer {
+                live += static_cast<std::ptrdiff_t>(n);
+                return pointer(std::allocator<T>().allocate(n));
+            }
+
+            void deallocate(const pointer ptr, const std::size_t n) noexcept {
+                live -= static_cast<std::ptrdiff_t>(n);
+                std::allocator<T>().deallocate(ptr.operator->(), n);
+            }
+        };
+
         // ── `struct throws_int` Definition ──────────────────────────────────
         // Throws something that isn't a `std::exception`.
         struct throws_int {
@@ -405,6 +486,10 @@ namespace containers::vector_testing {
         using fixed = struct test_allocator<int, false>;
 
         using fixed_string = struct test_allocator<std::string, false>;
+
+        template<typename T>
+        using class_pointer_vector =
+            vector<T, struct class_pointer_allocator<T>>;
 
         // ── Functions ───────────────────────────────────────────────────────
         // A single-pass range of `values`, so code paths for input-only
@@ -1463,6 +1548,179 @@ namespace containers::vector_testing {
 
         EXPECT_EQ(stats.live, 0);
         EXPECT_EQ(stats.allocations, stats.deallocations);
+    }
+
+    TEST_F(allocator_tests, class_pointer__types) {
+        using class_vector = class_pointer_vector<int>;
+
+        static_assert(
+            std::is_same_v<class_vector::pointer, class_pointer<int>>
+        );
+        static_assert(
+            std::is_same_v<
+                class_vector::const_pointer,
+                class_pointer<const int>
+            >
+        );
+
+        // As with `std::vector`, `data()` is a plain pointer all the same.
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<class_vector&>().data()),
+                int*
+            >
+        );
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<const class_vector&>().data()),
+                const int*
+            >
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(allocator_tests, class_pointer__empty) {
+        class_pointer_vector<int> vec;
+        const class_pointer_vector<int>& view = vec;
+
+        EXPECT_EQ(vec.data(), nullptr);
+        EXPECT_EQ(view.data(), nullptr);
+        EXPECT_EQ(vec.begin(), vec.end());
+        EXPECT_EQ(view.begin(), view.end());
+
+        vec.clear();
+        vec.shrink_to_fit();
+        vec.resize(0);
+        vec.assign(0, 1);
+        class_pointer_vector<int> copy(vec);
+        copy = vec;
+        copy.swap(vec);
+        class_pointer_vector<int> moved(std::move(copy));
+        moved = std::move(vec);
+
+        EXPECT_TRUE(moved.empty());
+        EXPECT_EQ(class_pointer_allocator<int>::live, 0);
+    }
+
+    TEST_F(allocator_tests, class_pointer__constructors) {
+        using class_vector = class_pointer_vector<std::string>;
+
+        {
+            const std::list<std::string> source = {"a", "b"};
+            std::istringstream input = input_of("a b");
+
+            EXPECT_THAT(class_vector(2), ElementsAre("", ""));
+            EXPECT_THAT(class_vector(2, "a"), ElementsAre("a", "a"));
+            EXPECT_THAT(
+                class_vector(source.begin(), source.end()),
+                ElementsAre("a", "b")
+            );
+            EXPECT_THAT(
+                class_vector(
+                    std::from_range,
+                    std::views::istream<std::string>(input)
+                ),
+                ElementsAre("a", "b")
+            );
+
+            class_vector vec = {"a", "b"};
+            const class_vector copy(vec);
+            const std::string* const data = vec.data();
+            const class_vector moved(std::move(vec));
+
+            EXPECT_THAT(copy, ElementsAre("a", "b"));
+            EXPECT_THAT(moved, ElementsAre("a", "b"));
+            EXPECT_EQ(moved.data(), data);
+        }
+
+        EXPECT_EQ(class_pointer_allocator<std::string>::live, 0);
+    }
+
+    TEST_F(allocator_tests, class_pointer__modifiers) {
+        {
+            const std::list<std::string> source = {"x", "y"};
+            class_pointer_vector<std::string> vec;
+
+            vec.push_back("b");
+            vec.emplace_back("d");
+            vec.emplace(vec.begin(), "a");
+            EXPECT_THAT(vec, ElementsAre("a", "b", "d"));
+
+            // Inserting in the middle, with room and without.
+            vec.reserve(10);
+            vec.emplace(vec.begin() + 2, "c");
+            vec.insert(vec.begin(), 2, "z");
+            vec.insert_range(vec.begin() + 1, source);
+            EXPECT_THAT(
+                vec,
+                ElementsAre("z", "x", "y", "z", "a", "b", "c", "d")
+            );
+            vec.shrink_to_fit();
+            vec.insert(vec.begin() + 1, 2, vec.back());
+            EXPECT_EQ(vec[1], "d");
+            EXPECT_EQ(vec[2], "d");
+
+            vec.erase(vec.begin(), vec.begin() + 6);
+            vec.erase(vec.begin() + 1);
+            vec.append_range(source);
+            EXPECT_THAT(vec, ElementsAre("a", "c", "d", "x", "y"));
+            vec.pop_back();
+            vec.resize(2);
+            vec.resize(3);
+            vec.resize(4, "e");
+            EXPECT_THAT(vec, ElementsAre("a", "c", "", "e"));
+            EXPECT_EQ(vec.at(1), "c");
+            EXPECT_EQ(vec.front(), "a");
+
+            // Assigning within the capacity, then past it.
+            vec.assign(2, "f");
+            EXPECT_THAT(vec, ElementsAre("f", "f"));
+            vec.assign_range(source);
+            EXPECT_THAT(vec, ElementsAre("x", "y"));
+            vec.assign(50, "g");
+            EXPECT_THAT(vec, ::testing::SizeIs(50));
+            vec.shrink_to_fit();
+            vec.assign_range(std::vector<std::string>(60, "h"));
+            EXPECT_EQ(vec.back(), "h");
+            vec = {"i"};
+
+            class_pointer_vector<std::string> other = {"j", "k"};
+            vec.swap(other);
+            EXPECT_THAT(vec, ElementsAre("j", "k"));
+            EXPECT_THAT(other, ElementsAre("i"));
+            EXPECT_TRUE(vec.try_push_back("l").has_value());
+            EXPECT_GT(vec, other);
+        }
+
+        EXPECT_EQ(class_pointer_allocator<std::string>::live, 0);
+    }
+
+    TEST_F(allocator_tests, class_pointer__element_throws) {
+        throwing::live = 0;
+        throwing::countdown = -1;
+
+        {
+            class_pointer_vector<struct throwing> vec;
+            vec.reserve(3);
+            for (int i = 0; i < 3; ++i) {
+                vec.emplace_back(i);
+            }
+
+            // Growing copies the elements, and the second copy throws.
+            throwing::countdown = 2;
+            EXPECT_THROW(vec.emplace_back(3), std::runtime_error);
+            throwing::countdown = -1;
+
+            EXPECT_THAT(
+                vec,
+                ElementsAre(throwing(0), throwing(1), throwing(2))
+            );
+            EXPECT_EQ(throwing::live, 3);
+        }
+
+        EXPECT_EQ(throwing::live, 0);
+        EXPECT_EQ(class_pointer_allocator<struct throwing>::live, 0);
     }
 
     // ── Exception Tests ─────────────────────────────────────────────────────
