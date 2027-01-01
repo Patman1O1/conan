@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <compare>
 #include <concepts>
+#include <expected>
 #include <forward_list>
 #include <initializer_list>
 #include <iterator>
@@ -12,6 +13,7 @@
 #include <list>
 #include <memory>
 #include <mutex>
+#include <new>
 #include <ranges>
 #include <sstream>
 #include <stdexcept>
@@ -29,6 +31,7 @@
 namespace containers::vector_testing {
     // ── Using Declarations ──────────────────────────────────────────────────
     using containers::vector;
+    using containers::vector_error;
     using ::testing::ElementsAre;
 
     namespace {
@@ -46,6 +49,8 @@ namespace containers::vector_testing {
         class allocator_tests : public ::testing::Test {};
 
         class exception_tests : public ::testing::Test {};
+
+        class try_method_tests : public ::testing::Test {};
 
         class constexpr_tests : public ::testing::Test {};
 
@@ -195,6 +200,44 @@ namespace containers::vector_testing {
             }
         };
 
+        // ── `struct limited_allocator` Definition ───────────────────────────
+        // Throws `std::bad_alloc` when asked for more than `limit` elements.
+        template<typename T>
+        struct limited_allocator {
+            // ── Type Aliases ────────────────────────────────────────────────
+            using value_type = T;
+
+            // ── Fields ──────────────────────────────────────────────────────
+            static constexpr std::size_t limit = 4;
+
+            // ── Operators ───────────────────────────────────────────────────
+            [[nodiscard]]
+            friend auto operator==(
+                const struct limited_allocator&,
+                const struct limited_allocator&
+            ) noexcept -> bool = default;
+
+            // ── Methods ─────────────────────────────────────────────────────
+            [[nodiscard]]
+            auto allocate(const std::size_t n) -> T* {
+                if (n > limit) {
+                    throw std::bad_alloc();
+                }
+                return std::allocator<T>().allocate(n);
+            }
+
+            void deallocate(T* const ptr, const std::size_t n) noexcept {
+                std::allocator<T>().deallocate(ptr, n);
+            }
+        };
+
+        // ── `struct throws_int` Definition ──────────────────────────────────
+        // Throws something that isn't a `std::exception`.
+        struct throws_int {
+            // ── Constructors ────────────────────────────────────────────────
+            explicit throws_int(const int value) { throw value; }
+        };
+
         // ── `struct counted_moves` Definition ───────────────────────────────
         // Counts copies; its moves can't throw, so a vector moves it when
         // growing and never copies it.
@@ -274,6 +317,10 @@ namespace containers::vector_testing {
         using int_vector = vector<int>;
 
         using string_vector = vector<std::string>;
+
+        using limited_vector = vector<int, struct limited_allocator<int>>;
+
+        using throwing_vector = vector<struct throwing>;
 
         using move_only_vector = vector<std::unique_ptr<int>>;
 
@@ -1485,6 +1532,334 @@ namespace containers::vector_testing {
         throwing::countdown = -1;
     }
 
+    // ── Try Method Tests ────────────────────────────────────────────────────
+    TEST_F(try_method_tests, every_one_is_noexcept) {
+        using vec_t = throwing_vector;
+        using it = const struct throwing*;
+        using list = std::initializer_list<struct throwing>;
+        using value = struct throwing;
+
+        static_assert([]<typename V = vec_t>() {
+            return requires(
+                V& v,
+                const V& cv,
+                it p,
+                list il,
+                const value& x,
+                value&& r,
+                std::size_t n,
+                bool (*pred)(const value&)
+            ) {
+                { V::try_make(n, x) } noexcept;
+                { V::try_make(il) } noexcept;
+                { v.try_assign(n, x) } noexcept;
+                { v.try_assign(p, p) } noexcept;
+                { v.try_assign(il) } noexcept;
+                { v.try_assign(cv) } noexcept;
+                { v.try_assign(std::move(v)) } noexcept;
+                { v.try_assign_range(cv) } noexcept;
+                { v.try_at(n) } noexcept;
+                { cv.try_at(n) } noexcept;
+                { v.try_reserve(n) } noexcept;
+                { v.try_shrink_to_fit() } noexcept;
+                { v.try_insert(p, x) } noexcept;
+                { v.try_insert(p, std::move(r)) } noexcept;
+                { v.try_insert(p, n, x) } noexcept;
+                { v.try_insert(p, p, p) } noexcept;
+                { v.try_insert(p, il) } noexcept;
+                { v.try_insert_range(p, cv) } noexcept;
+                { v.try_emplace(p, 1) } noexcept;
+                { v.try_emplace_back(1) } noexcept;
+                { v.try_push_back(x) } noexcept;
+                { v.try_push_back(std::move(r)) } noexcept;
+                { v.try_append_range(cv) } noexcept;
+                { v.try_erase(p) } noexcept;
+                { v.try_erase(p, p) } noexcept;
+                { v.try_resize(n) } noexcept;
+                { v.try_resize(n, x) } noexcept;
+                { containers::try_erase(v, x) } noexcept;
+                { containers::try_erase_if(v, pred) } noexcept;
+            };
+        }());
+
+        SUCCEED();
+    }
+
+    TEST_F(try_method_tests, try_make__every_constructor) {
+        const int_vector source{1, 2, 3};
+        const std::list<int> range{4, 5};
+        int_vector moved{6};
+
+        EXPECT_THAT(int_vector::try_make().value(), ElementsAre());
+        EXPECT_THAT(int_vector::try_make(2).value(), ElementsAre(0, 0));
+        EXPECT_THAT(int_vector::try_make(2, 7).value(), ElementsAre(7, 7));
+        EXPECT_THAT(
+            int_vector::try_make({2, 7, 8}).value(),
+            ElementsAre(2, 7, 8)
+        );
+        EXPECT_THAT(
+            int_vector::try_make(range.begin(), range.end()).value(),
+            ElementsAre(4, 5)
+        );
+        EXPECT_THAT(
+            int_vector::try_make(std::from_range, range).value(),
+            ElementsAre(4, 5)
+        );
+        EXPECT_THAT(
+            int_vector::try_make(source).value(),
+            ElementsAre(1, 2, 3)
+        );
+        EXPECT_THAT(
+            int_vector::try_make(std::move(moved)).value(),
+            ElementsAre(6)
+        );
+    }
+
+    TEST_F(try_method_tests, try_make__uses_allocator) {
+        // `std::expected` asks whether the vector has a default constructor,
+        // which must not be an error when its allocator has none.
+        static_assert(!std::is_default_constructible_v<vector<int, fixed>>);
+        static_assert(std::is_default_constructible_v<int_vector>);
+
+        struct allocation_stats stats;
+        const fixed alloc(&stats, 7);
+
+        const auto vec = vector<int, fixed>::try_make({1, 2}, alloc);
+
+        ASSERT_TRUE(vec.has_value());
+        EXPECT_EQ(vec->get_allocator().id, 7);
+        EXPECT_EQ(stats.allocations, 1);
+    }
+
+    TEST_F(try_method_tests, try_make__reports_each_error) {
+        throwing::countdown = -1;
+        const std::size_t huge = std::numeric_limits<std::size_t>::max() - 1;
+        const int live = throwing::live;
+        {
+            const throwing_vector source{1, 2, 3};
+            throwing::countdown = 2;
+
+            EXPECT_EQ(
+                throwing_vector::try_make(source).error(),
+                vector_error::element_threw
+            );
+        }
+
+        EXPECT_EQ(throwing::live, live);
+        throwing::countdown = -1;
+        EXPECT_EQ(
+            int_vector::try_make(huge, 1).error(),
+            vector_error::too_long
+        );
+        EXPECT_EQ(
+            limited_vector::try_make(5).error(),
+            vector_error::out_of_memory
+        );
+    }
+
+    TEST_F(try_method_tests, success__does_what_the_throwing_one_does) {
+        const std::list<int> range{8, 9};
+        int_vector vec;
+
+        EXPECT_TRUE(vec.try_reserve(20).has_value());
+        EXPECT_EQ(vec.capacity(), 20u);
+        EXPECT_TRUE(vec.try_push_back(1).has_value());
+        EXPECT_EQ(*vec.try_emplace_back(2).value(), 2);
+        EXPECT_TRUE(vec.try_append_range(range).has_value());
+        EXPECT_THAT(vec, ElementsAre(1, 2, 8, 9));
+
+        EXPECT_EQ(vec.try_insert(vec.begin(), 5).value(), vec.begin());
+        EXPECT_EQ(
+            vec.try_insert(vec.end(), 2, 6).value(),
+            vec.begin() + 5
+        );
+        EXPECT_THAT(vec, ElementsAre(5, 1, 2, 8, 9, 6, 6));
+        EXPECT_EQ(vec.try_erase(vec.begin()).value(), vec.begin());
+        const auto after = vec.try_erase(vec.begin() + 1, vec.end());
+        EXPECT_EQ(after.value(), vec.end());
+        EXPECT_THAT(vec, ElementsAre(1));
+
+        EXPECT_TRUE(
+            vec.try_insert(vec.end(), range.begin(), range.end()).has_value()
+        );
+        EXPECT_TRUE(vec.try_insert(vec.begin(), {3, 4}).has_value());
+        EXPECT_TRUE(vec.try_insert_range(vec.begin(), range).has_value());
+        EXPECT_EQ(*vec.try_emplace(vec.begin() + 1, 0).value(), 0);
+        EXPECT_THAT(vec, ElementsAre(8, 0, 9, 3, 4, 1, 8, 9));
+
+        EXPECT_TRUE(vec.try_resize(2).has_value());
+        EXPECT_TRUE(vec.try_resize(3, 7).has_value());
+        EXPECT_TRUE(vec.try_shrink_to_fit().has_value());
+        EXPECT_THAT(vec, ElementsAre(8, 0, 7));
+        EXPECT_EQ(vec.capacity(), 3u);
+    }
+
+    TEST_F(try_method_tests, try_assign__every_overload) {
+        const std::list<int> range{8, 9};
+        const int_vector source{1, 2, 3};
+        int_vector moved{6};
+        int_vector vec;
+
+        EXPECT_TRUE(vec.try_assign(2, 7).has_value());
+        EXPECT_THAT(vec, ElementsAre(7, 7));
+        EXPECT_TRUE(vec.try_assign(range.begin(), range.end()).has_value());
+        EXPECT_THAT(vec, ElementsAre(8, 9));
+        EXPECT_TRUE(vec.try_assign({4, 5}).has_value());
+        EXPECT_THAT(vec, ElementsAre(4, 5));
+        EXPECT_TRUE(vec.try_assign(source).has_value());
+        EXPECT_THAT(vec, ElementsAre(1, 2, 3));
+        EXPECT_TRUE(vec.try_assign(std::move(moved)).has_value());
+        EXPECT_THAT(vec, ElementsAre(6));
+        EXPECT_TRUE(vec.try_assign_range(range).has_value());
+        EXPECT_THAT(vec, ElementsAre(8, 9));
+        EXPECT_TRUE(vec.try_assign({}).has_value());
+        EXPECT_TRUE(vec.empty());
+    }
+
+    TEST_F(try_method_tests, move_only_elements) {
+        move_only_vector vec;
+
+        EXPECT_TRUE(vec.try_push_back(std::make_unique<int>(1)).has_value());
+        EXPECT_TRUE(
+            vec.try_insert(vec.begin(), std::make_unique<int>(2)).has_value()
+        );
+        EXPECT_TRUE(vec.try_emplace_back(new int(3)).has_value());
+
+        ASSERT_EQ(vec.size(), 3u);
+        EXPECT_EQ(*vec[0], 2);
+        EXPECT_EQ(*vec[1], 1);
+        EXPECT_EQ(*vec[2], 3);
+    }
+
+    TEST_F(try_method_tests, try_at__refers_to_element) {
+        int_vector vec{1, 2};
+        const int_vector& view = vec;
+
+        vec.try_at(1)->get() = 5;
+
+        EXPECT_THAT(vec, ElementsAre(1, 5));
+        EXPECT_EQ(&view.try_at(0)->get(), vec.data());
+        EXPECT_FALSE(vec.try_at(2).has_value());
+        EXPECT_FALSE(view.try_at(2).has_value());
+        EXPECT_FALSE(int_vector().try_at(0).has_value());
+    }
+
+    TEST_F(try_method_tests, too_long__leaves_vector_unchanged) {
+        int_vector vec{1, 2, 3};
+        const int* const data = vec.data();
+        const std::size_t huge = std::numeric_limits<std::size_t>::max() - 1;
+
+        EXPECT_EQ(vec.try_reserve(huge).error(), vector_error::too_long);
+        EXPECT_EQ(vec.try_resize(huge).error(), vector_error::too_long);
+        EXPECT_EQ(vec.try_resize(huge, 1).error(), vector_error::too_long);
+        EXPECT_EQ(vec.try_assign(huge, 1).error(), vector_error::too_long);
+        EXPECT_EQ(
+            vec.try_insert(vec.begin(), huge, 1).error(),
+            vector_error::too_long
+        );
+        EXPECT_THAT(vec, ElementsAre(1, 2, 3));
+        EXPECT_EQ(vec.data(), data);
+    }
+
+    TEST_F(try_method_tests, out_of_memory__leaves_vector_unchanged) {
+        const std::list<int> range{5, 6};
+        limited_vector vec{1, 2, 3, 4};
+        const int* const data = vec.data();
+        constexpr auto error = vector_error::out_of_memory;
+
+        EXPECT_EQ(vec.try_push_back(5).error(), error);
+        EXPECT_EQ(vec.try_emplace_back(5).error(), error);
+        EXPECT_EQ(vec.try_emplace(vec.begin(), 5).error(), error);
+        EXPECT_EQ(vec.try_insert(vec.begin(), 5).error(), error);
+        EXPECT_EQ(vec.try_insert_range(vec.begin(), range).error(), error);
+        EXPECT_EQ(vec.try_append_range(range).error(), error);
+        EXPECT_EQ(vec.try_assign({1, 2, 3, 4, 5}).error(), error);
+        EXPECT_EQ(vec.try_reserve(5).error(), error);
+        EXPECT_EQ(vec.try_resize(5).error(), error);
+        EXPECT_THAT(vec, ElementsAre(1, 2, 3, 4));
+        EXPECT_EQ(vec.data(), data);
+    }
+
+    TEST_F(try_method_tests, out_of_memory__keeps_argument) {
+        // The new buffer is allocated before the argument is moved from.
+        using string_allocator = struct limited_allocator<std::string>;
+        vector<std::string, string_allocator> vec(4);
+        std::string value = "still here";
+
+        EXPECT_FALSE(vec.try_push_back(std::move(value)).has_value());
+        EXPECT_EQ(value, "still here");
+    }
+
+    TEST_F(try_method_tests, element_threw__growing_changes_nothing) {
+        throwing::countdown = -1;
+        throwing_vector vec{1, 2, 3};
+        vec.shrink_to_fit();
+        const struct throwing value(9);
+        const int live = throwing::live;
+
+        for (int fail_at = 1; fail_at <= 4; ++fail_at) {
+            throwing::countdown = fail_at;
+            EXPECT_EQ(
+                vec.try_push_back(value).error(),
+                vector_error::element_threw
+            ) << "fail_at = " << fail_at;
+
+            throwing::countdown = fail_at;
+            EXPECT_EQ(
+                vec.try_insert(vec.begin() + 1, value).error(),
+                vector_error::element_threw
+            ) << "fail_at = " << fail_at;
+
+            throwing::countdown = -1;
+            EXPECT_THAT(vec, ElementsAre(1, 2, 3));
+            EXPECT_EQ(vec.capacity(), 3u);
+            EXPECT_EQ(throwing::live, live);
+        }
+    }
+
+    TEST_F(try_method_tests, element_threw__in_place_leaks_nothing) {
+        throwing::countdown = -1;
+        const int live = throwing::live;
+        {
+            throwing_vector vec{1, 2, 3};
+            const throwing_vector source{7, 8, 9};
+            vec.reserve(10);
+
+            throwing::countdown = 2;
+            EXPECT_EQ(
+                vec.try_assign(source).error(),
+                vector_error::element_threw
+            );
+            throwing::countdown = 3;
+            EXPECT_EQ(
+                vec.try_insert(vec.begin(), source[0]).error(),
+                vector_error::element_threw
+            );
+            throwing::countdown = 1;
+            EXPECT_EQ(
+                vec.try_erase(vec.begin()).error(),
+                vector_error::element_threw
+            );
+            throwing::countdown = -1;
+            EXPECT_EQ(
+                throwing::live - live,
+                static_cast<int>(vec.size() + source.size())
+            );
+        }
+
+        EXPECT_EQ(throwing::live, live);
+    }
+
+    TEST_F(try_method_tests, element_threw__not_an_exception_class) {
+        vector<struct throws_int> vec;
+
+        EXPECT_EQ(
+            vec.try_emplace_back(42).error(),
+            vector_error::element_threw
+        );
+        EXPECT_TRUE(vec.empty());
+    }
+
     // ── Constexpr Tests ─────────────────────────────────────────────────────
     TEST_F(constexpr_tests, builds_at_compile_time) {
         constexpr int sum = [] {
@@ -1537,6 +1912,20 @@ namespace containers::vector_testing {
         SUCCEED();
     }
 
+    TEST_F(constexpr_tests, try_methods_at_compile_time) {
+        static_assert([] {
+            int_vector vec = int_vector::try_make({1, 2, 3}).value();
+            return vec.try_push_back(4).has_value() &&
+                *vec.try_insert(vec.begin(), 0).value() == 0 &&
+                vec.try_at(4)->get() == 4 &&
+                !vec.try_at(5).has_value() &&
+                containers::try_erase(vec, 2).value() == 1 &&
+                vec == int_vector{0, 1, 3, 4};
+        }());
+
+        SUCCEED();
+    }
+
     // ── Function Tests ──────────────────────────────────────────────────────
     TEST_F(function_tests, erase__removes_matching) {
         int_vector vec{1, 2, 1, 3, 1};
@@ -1554,6 +1943,37 @@ namespace containers::vector_testing {
             3u
         );
         EXPECT_THAT(vec, ElementsAre(1, 3, 5));
+    }
+
+    TEST_F(function_tests, try_erase__removes_matching) {
+        int_vector vec{1, 2, 1, 3, 4};
+
+        EXPECT_EQ(containers::try_erase(vec, 1).value(), 2u);
+        EXPECT_EQ(
+            containers::try_erase_if(
+                vec,
+                [](const int x) { return x % 2 == 0; }
+            ).value(),
+            2u
+        );
+        EXPECT_THAT(vec, ElementsAre(3));
+    }
+
+    TEST_F(function_tests, try_erase_if__predicate_throws) {
+        int_vector vec{1, 2, 3};
+
+        const auto removed = containers::try_erase_if(
+            vec,
+            [](const int x) -> bool {
+                if (x == 2) {
+                    throw std::runtime_error("predicate");
+                }
+                return false;
+            }
+        );
+
+        EXPECT_EQ(removed.error(), vector_error::element_threw);
+        EXPECT_THAT(vec, ElementsAre(1, 2, 3));
     }
 
     TEST_F(function_tests, swap__free_function) {

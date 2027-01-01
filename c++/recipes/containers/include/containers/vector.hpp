@@ -7,10 +7,14 @@
 // ISO C++ Includes
 #include <algorithm>
 #include <concepts>
+#include <expected>
+#include <functional>
 #include <initializer_list>
 #include <iterator>
 #include <limits>
 #include <memory>
+#include <new>
+#include <optional>
 #include <ranges>
 #include <stdexcept>
 #include <type_traits>
@@ -19,6 +23,47 @@
 // Local Includes
 #include "containers/detail/vector/concepts.hpp"
 #include "containers/detail/synth_three_way_fn.hpp"
+
+namespace containers {
+    // ── `enum class vector_error` Definition ────────────────────────────────
+    // Why a `try_` function of `vector` failed.
+    enum class vector_error {
+        // A `std::length_error`: more elements than `max_size()` allows.
+        too_long,
+
+        // A `std::bad_alloc`: the allocator couldn't provide the memory.
+        out_of_memory,
+
+        // Anything else, thrown by an element, an iterator or a predicate.
+        element_threw
+    };
+} // namespace containers
+
+namespace containers::detail::vector {
+    // ── Functions ───────────────────────────────────────────────────────────
+    // Calls `f` and returns its result, or the error that matches what it
+    // threw.
+    template<typename F>
+    [[nodiscard]]
+    constexpr auto attempt(
+        F&& f
+    ) noexcept -> std::expected<std::invoke_result_t<F>, vector_error> {
+        try {
+            if constexpr (std::is_void_v<std::invoke_result_t<F>>) {
+                std::forward<F>(f)();
+                return {};
+            } else {
+                return std::forward<F>(f)();
+            }
+        } catch (const std::length_error&) {
+            return std::unexpected(vector_error::too_long);
+        } catch (const std::bad_alloc&) {
+            return std::unexpected(vector_error::out_of_memory);
+        } catch (...) {
+            return std::unexpected(vector_error::element_threw);
+        }
+    }
+} // namespace containers::detail::vector
 
 namespace containers {
     // ── `class vector` Definition ───────────────────────────────────────────
@@ -30,6 +75,12 @@ namespace containers {
     // into the vector (`v.push_back(v[0])`) stay valid. The old elements are
     // then moved across if their move constructor can't throw, and copied
     // otherwise, so a failure leaves the vector as it was.
+    //
+    // Every function that can throw has a `noexcept` version whose name starts
+    // with `try_`, which returns the reason for the failure instead (`try_at`
+    // returns an empty optional). A failure leaves the vector as the throwing
+    // version would, so a failed assign, insert or erase may have changed
+    // some elements.
     template<typename T, typename Allocator = std::allocator<T>>
     class vector {
         static_assert(
@@ -137,12 +188,14 @@ namespace containers {
         }
 
         constexpr void deallocate(
-            pointer const p,
+            pointer const ptr,
             const size_type n
         ) noexcept {
-            if (p != nullptr) {
-                alloc_traits::deallocate(this->alloc_, p, n);
+            if (ptr == nullptr) {
+                return;
             }
+
+            alloc_traits::deallocate(this->alloc_, ptr, n);
         }
 
         template<typename... Args>
@@ -507,6 +560,7 @@ namespace containers {
     public:
         // ── Constructors ────────────────────────────────────────────────────
         constexpr vector() noexcept(noexcept(allocator_type()))
+            requires std::default_initializable<allocator_type>
             : vector(allocator_type()) {}
 
         constexpr explicit vector(const allocator_type& alloc) noexcept
@@ -611,6 +665,29 @@ namespace containers {
 
         // ── Destructor ──────────────────────────────────────────────────────
         constexpr ~vector() { this->release(); }
+
+        // ── Static Methods ──────────────────────────────────────────────────
+        // Makes a vector with the constructor that takes `args`, since a
+        // constructor can't return an error itself.
+        template<typename... Args>
+        [[nodiscard]]
+        static constexpr auto try_make(
+            Args&&... args
+        ) noexcept -> std::expected<vector, vector_error> {
+            return detail::vector::attempt([&] {
+                return vector(std::forward<Args>(args)...);
+            });
+        }
+
+        [[nodiscard]]
+        static constexpr auto try_make(
+            const std::initializer_list<value_type> values,
+            const allocator_type& alloc = allocator_type()
+        ) noexcept -> std::expected<vector, vector_error> {
+            return detail::vector::attempt([&] {
+                return vector(values, alloc);
+            });
+        }
 
         // ── Operators ───────────────────────────────────────────────────────
         constexpr auto operator=(const vector& other) -> vector& {
@@ -720,12 +797,61 @@ namespace containers {
             this->assign_from(values.begin(), values.end());
         }
 
+        [[nodiscard]]
+        constexpr auto try_assign(
+            const size_type n,
+            const_reference value
+        ) noexcept -> std::expected<void, vector_error> {
+            return detail::vector::attempt([&] { this->assign(n, value); });
+        }
+
+        template<std::input_iterator InputIt>
+        [[nodiscard]]
+        constexpr auto try_assign(
+            const InputIt first,
+            const InputIt last
+        ) noexcept -> std::expected<void, vector_error> {
+            return detail::vector::attempt([&] { this->assign(first, last); });
+        }
+
+        [[nodiscard]]
+        constexpr auto try_assign(
+            const std::initializer_list<value_type> values
+        ) noexcept -> std::expected<void, vector_error> {
+            return detail::vector::attempt([&] { this->assign(values); });
+        }
+
+        // Like `*this = other`.
+        [[nodiscard]]
+        constexpr auto try_assign(
+            const vector& other
+        ) noexcept -> std::expected<void, vector_error> {
+            return detail::vector::attempt([&] { *this = other; });
+        }
+
+        [[nodiscard]]
+        constexpr auto try_assign(
+            vector&& other
+        ) noexcept -> std::expected<void, vector_error> {
+            return detail::vector::attempt([&] { *this = std::move(other); });
+        }
+
         template<detail::vector::container_compatible_range<T> R>
         constexpr void assign_range(R&& range) {
             this->assign_from(
                 std::ranges::begin(range),
                 std::ranges::end(range)
             );
+        }
+
+        template<detail::vector::container_compatible_range<T> R>
+        [[nodiscard]]
+        constexpr auto try_assign_range(
+            R&& range
+        ) noexcept -> std::expected<void, vector_error> {
+            return detail::vector::attempt([&] {
+                this->assign_range(std::forward<R>(range));
+            });
         }
 
         [[nodiscard]]
@@ -745,6 +871,29 @@ namespace containers {
         constexpr auto at(const size_type pos) const -> const_reference {
             if (pos >= this->sz_) [[unlikely]] {
                 throw std::out_of_range("containers::vector::at");
+            }
+            return this->raw()[pos];
+        }
+
+        // Empty when `pos` is not less than `size()`.
+        [[nodiscard]]
+        constexpr auto try_at(
+            const size_type pos
+        ) noexcept -> std::optional<std::reference_wrapper<value_type>> {
+            if (pos >= this->sz_) [[unlikely]] {
+                return std::nullopt;
+            }
+            return this->raw()[pos];
+        }
+
+        [[nodiscard]]
+        constexpr auto try_at(
+            const size_type pos
+        ) const noexcept -> std::optional<
+            std::reference_wrapper<const value_type>
+        > {
+            if (pos >= this->sz_) [[unlikely]] {
+                return std::nullopt;
             }
             return this->raw()[pos];
         }
@@ -871,6 +1020,13 @@ namespace containers {
         }
 
         [[nodiscard]]
+        constexpr auto try_reserve(
+            const size_type n
+        ) noexcept -> std::expected<void, vector_error> {
+            return detail::vector::attempt([&] { this->reserve(n); });
+        }
+
+        [[nodiscard]]
         constexpr auto capacity() const noexcept -> size_type {
             return this->cap_;
         }
@@ -891,6 +1047,12 @@ namespace containers {
                 0,
                 [](pointer) -> void {}
             );
+        }
+
+        [[nodiscard]]
+        constexpr auto try_shrink_to_fit(
+        ) noexcept -> std::expected<void, vector_error> {
+            return detail::vector::attempt([&] { this->shrink_to_fit(); });
         }
 
         constexpr void clear() noexcept {
@@ -971,6 +1133,59 @@ namespace containers {
             return this->insert(position, values.begin(), values.end());
         }
 
+        [[nodiscard]]
+        constexpr auto try_insert(
+            const const_iterator position,
+            const_reference value
+        ) noexcept -> std::expected<iterator, vector_error> {
+            return detail::vector::attempt([&] {
+                return this->insert(position, value);
+            });
+        }
+
+        [[nodiscard]]
+        constexpr auto try_insert(
+            const const_iterator position,
+            value_type&& value
+        ) noexcept -> std::expected<iterator, vector_error> {
+            return detail::vector::attempt([&] {
+                return this->insert(position, std::move(value));
+            });
+        }
+
+        [[nodiscard]]
+        constexpr auto try_insert(
+            const const_iterator position,
+            const size_type n,
+            const_reference value
+        ) noexcept -> std::expected<iterator, vector_error> {
+            return detail::vector::attempt([&] {
+                return this->insert(position, n, value);
+            });
+        }
+
+        template<std::input_iterator InputIt>
+        [[nodiscard]]
+        constexpr auto try_insert(
+            const const_iterator position,
+            const InputIt first,
+            const InputIt last
+        ) noexcept -> std::expected<iterator, vector_error> {
+            return detail::vector::attempt([&] {
+                return this->insert(position, first, last);
+            });
+        }
+
+        [[nodiscard]]
+        constexpr auto try_insert(
+            const const_iterator position,
+            const std::initializer_list<value_type> values
+        ) noexcept -> std::expected<iterator, vector_error> {
+            return detail::vector::attempt([&] {
+                return this->insert(position, values);
+            });
+        }
+
         template<detail::vector::container_compatible_range<T> R>
         constexpr auto insert_range(
             const const_iterator position,
@@ -983,6 +1198,17 @@ namespace containers {
                 std::ranges::end(range)
             );
             return this->begin() + pos;
+        }
+
+        template<detail::vector::container_compatible_range<T> R>
+        [[nodiscard]]
+        constexpr auto try_insert_range(
+            const const_iterator position,
+            R&& range
+        ) noexcept -> std::expected<iterator, vector_error> {
+            return detail::vector::attempt([&] {
+                return this->insert_range(position, std::forward<R>(range));
+            });
         }
 
         template<typename... Args>
@@ -1028,6 +1254,17 @@ namespace containers {
         }
 
         template<typename... Args>
+        [[nodiscard]]
+        constexpr auto try_emplace(
+            const const_iterator position,
+            Args&&... args
+        ) noexcept -> std::expected<iterator, vector_error> {
+            return detail::vector::attempt([&] {
+                return this->emplace(position, std::forward<Args>(args)...);
+            });
+        }
+
+        template<typename... Args>
         constexpr auto emplace_back(Args&&... args) -> reference {
             if (this->sz_ == this->cap_) {
                 this->reallocate_with(
@@ -1048,6 +1285,19 @@ namespace containers {
             return this->back();
         }
 
+        // Returns an iterator to the new element, because `std::expected`
+        // can't hold a reference.
+        template<typename... Args>
+        [[nodiscard]]
+        constexpr auto try_emplace_back(
+            Args&&... args
+        ) noexcept -> std::expected<iterator, vector_error> {
+            return detail::vector::attempt([&] {
+                this->emplace_back(std::forward<Args>(args)...);
+                return this->end() - 1;
+            });
+        }
+
         constexpr void push_back(const_reference value) {
             this->emplace_back(value);
         }
@@ -1056,12 +1306,38 @@ namespace containers {
             this->emplace_back(std::move(value));
         }
 
+        [[nodiscard]]
+        constexpr auto try_push_back(
+            const_reference value
+        ) noexcept -> std::expected<void, vector_error> {
+            return detail::vector::attempt([&] { this->push_back(value); });
+        }
+
+        [[nodiscard]]
+        constexpr auto try_push_back(
+            value_type&& value
+        ) noexcept -> std::expected<void, vector_error> {
+            return detail::vector::attempt([&] {
+                this->push_back(std::move(value));
+            });
+        }
+
         template<detail::vector::container_compatible_range<T> R>
         constexpr void append_range(R&& range) {
             this->append_from(
                 std::ranges::begin(range),
                 std::ranges::end(range)
             );
+        }
+
+        template<detail::vector::container_compatible_range<T> R>
+        [[nodiscard]]
+        constexpr auto try_append_range(
+            R&& range
+        ) noexcept -> std::expected<void, vector_error> {
+            return detail::vector::attempt([&] {
+                this->append_range(std::forward<R>(range));
+            });
         }
 
         // Only a non-empty vector has a last element to remove.
@@ -1089,6 +1365,25 @@ namespace containers {
             return this->begin() + pos;
         }
 
+        [[nodiscard]]
+        constexpr auto try_erase(
+            const const_iterator position
+        ) noexcept -> std::expected<iterator, vector_error> {
+            return detail::vector::attempt([&] {
+                return this->erase(position);
+            });
+        }
+
+        [[nodiscard]]
+        constexpr auto try_erase(
+            const const_iterator first,
+            const const_iterator last
+        ) noexcept -> std::expected<iterator, vector_error> {
+            return detail::vector::attempt([&] {
+                return this->erase(first, last);
+            });
+        }
+
         // Grows with value-initialized elements, or shrinks from the end. If
         // growing throws, the vector is unchanged.
         constexpr void resize(const size_type n) {
@@ -1101,6 +1396,21 @@ namespace containers {
             this->resize_with(n, [&](pointer const p) -> void {
                 this->construct(p, value);
             });
+        }
+
+        [[nodiscard]]
+        constexpr auto try_resize(
+            const size_type n
+        ) noexcept -> std::expected<void, vector_error> {
+            return detail::vector::attempt([&] { this->resize(n); });
+        }
+
+        [[nodiscard]]
+        constexpr auto try_resize(
+            const size_type n,
+            const_reference value
+        ) noexcept -> std::expected<void, vector_error> {
+            return detail::vector::attempt([&] { this->resize(n, value); });
         }
 
         constexpr void swap(vector& other) noexcept(
@@ -1198,6 +1508,34 @@ namespace containers {
         const auto removed = static_cast<size_type>(vec.end() - it);
         vec.erase(it, vec.end());
         return removed;
+    }
+
+    template<typename T, typename Allocator, typename U = T>
+    [[nodiscard]]
+    constexpr auto try_erase(
+        vector<T, Allocator>& vec,
+        const U& value
+    ) noexcept -> std::expected<
+        typename vector<T, Allocator>::size_type,
+        vector_error
+    > {
+        return detail::vector::attempt([&] {
+            return containers::erase(vec, value);
+        });
+    }
+
+    template<typename T, typename Allocator, typename Predicate>
+    [[nodiscard]]
+    constexpr auto try_erase_if(
+        vector<T, Allocator>& vec,
+        Predicate pred
+    ) noexcept -> std::expected<
+        typename vector<T, Allocator>::size_type,
+        vector_error
+    > {
+        return detail::vector::attempt([&] {
+            return containers::erase_if(vec, std::move(pred));
+        });
     }
 } // namespace containers
 
