@@ -3,6 +3,7 @@
 
 // ISO C Includes
 #include <cstddef>
+#include <cstdint>
 
 // ISO C++ Includes
 #include <compare>
@@ -119,7 +120,7 @@ namespace containers::detail::circular_array {
             return *this;
         }
 
-        constexpr auto operator++(int) noexcept -> iterator {
+        constexpr auto operator++(std::int32_t) noexcept -> iterator {
             auto tmp = *this;
             ++this->index;
             return tmp;
@@ -130,7 +131,7 @@ namespace containers::detail::circular_array {
             return *this;
         }
 
-        constexpr auto operator--(int) noexcept -> iterator {
+        constexpr auto operator--(std::int32_t) noexcept -> iterator {
             auto tmp = *this;
             --this->index;
             return tmp;
