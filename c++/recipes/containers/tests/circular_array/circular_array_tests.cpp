@@ -12,7 +12,6 @@
 #include <optional>
 #include <ranges>
 #include <span>
-#include <stdexcept>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -684,7 +683,6 @@ namespace containers::circular_array_testing {
         EXPECT_THAT(to_vector(arr), ::testing::ElementsAre(2, 7, 4, 0, 1));
     }
 
-    // Like `operator[]`, and unlike `at()` and `try_at()`.
     TEST_F(method_tests, unchecked_at__wraps) {
         int_array arr = rotated;
 
@@ -786,15 +784,17 @@ namespace containers::circular_array_testing {
         EXPECT_EQ(*element->get(), 2);
     }
 
-    TEST_F(method_tests, try_at__does_not_wrap) {
-        constexpr std::size_t max = std::numeric_limits<std::size_t>::max();
+    TEST_F(method_tests, try_at__wraps) {
         int_array arr = rotated;
         const int_array& const_arr = arr;
 
-        EXPECT_FALSE(arr.try_at(5).has_value());
-        EXPECT_FALSE(arr.try_at(max).has_value());
-        EXPECT_FALSE(const_arr.try_at(5).has_value());
-        EXPECT_FALSE(const_arr.try_at(max).has_value());
+        const auto element = arr.try_at(5);
+        const auto const_element = const_arr.try_at(9);
+
+        ASSERT_TRUE(element.has_value());
+        ASSERT_TRUE(const_element.has_value());
+        EXPECT_EQ(&element->get(), &arr[0]);
+        EXPECT_EQ(&const_element->get(), &arr[4]);
     }
 
     TEST_F(method_tests, try_at__empty_is_nullopt) {
@@ -832,7 +832,7 @@ namespace containers::circular_array_testing {
 
     TEST_F(method_tests, try_at__is_constexpr) {
         static_assert(rotated.try_at(2)->get() == 4);
-        static_assert(!rotated.try_at(5).has_value());
+        static_assert(rotated.try_at(5)->get() == 2);
 
         SUCCEED();
     }
@@ -850,19 +850,13 @@ namespace containers::circular_array_testing {
         EXPECT_EQ(std::as_const(arr).at(1), 7);
     }
 
-    TEST_F(method_tests, at__does_not_wrap) {
-        int_array arr = values;
+    TEST_F(method_tests, at__wraps) {
+        int_array arr = rotated;
         const int_array& const_arr = arr;
 
-        EXPECT_THROW(static_cast<void>(arr.at(5)), std::out_of_range);
-        EXPECT_THROW(
-            static_cast<void>(const_arr.at(100)),
-            std::out_of_range
-        );
-        EXPECT_THROW(
-            static_cast<void>(empty_array().at(0)),
-            std::out_of_range
-        );
+        EXPECT_EQ(&arr.at(5), &arr[0]);
+        EXPECT_EQ(&arr.at(13), &arr[3]);
+        EXPECT_EQ(&const_arr.at(9), &arr[4]);
     }
 
     TEST_F(method_tests, front_back__follow_rotation) {
@@ -878,6 +872,246 @@ namespace containers::circular_array_testing {
         EXPECT_EQ(arr[0], 8);
         EXPECT_EQ(arr[4], 9);
     }
+
+    // Checks every rotation, because a start that is counted twice still
+    // gives the right element when the array isn't rotated.
+    TEST_F(method_tests, front_back__every_rotation) {
+        for (std::size_t k = 0; k < values.size(); ++k) {
+            int_array arr = values;
+            arr.rotate_left(k);
+            const int_array& const_arr = arr;
+
+            EXPECT_EQ(&arr.front(), &arr[0]) << "rotated by " << k;
+            EXPECT_EQ(&const_arr.front(), &arr[0]) << "rotated by " << k;
+            EXPECT_EQ(&arr.back(), &arr[4]) << "rotated by " << k;
+            EXPECT_EQ(&const_arr.back(), &arr[4]) << "rotated by " << k;
+        }
+    }
+
+    TEST_F(method_tests, unchecked_front_back__every_rotation) {
+        for (std::size_t k = 0; k < values.size(); ++k) {
+            int_array arr = values;
+            arr.rotate_left(k);
+            const int_array& const_arr = arr;
+
+            EXPECT_EQ(&arr.unchecked_front(), &arr[0]) << "rotated by " << k;
+            EXPECT_EQ(
+                &const_arr.unchecked_front(),
+                &arr[0]
+            ) << "rotated by " << k;
+            EXPECT_EQ(&arr.unchecked_back(), &arr[4]) << "rotated by " << k;
+            EXPECT_EQ(
+                &const_arr.unchecked_back(),
+                &arr[4]
+            ) << "rotated by " << k;
+        }
+    }
+
+    TEST_F(method_tests, unchecked_front_back__write_through) {
+        int_array arr = rotated;
+        arr.unchecked_front() = 8;
+        arr.unchecked_back() = 9;
+
+        EXPECT_THAT(to_vector(arr), ::testing::ElementsAre(8, 3, 4, 0, 9));
+    }
+
+    TEST_F(method_tests, unchecked_front_back__return_types) {
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<int_array&>().unchecked_front()),
+                int&
+            >
+        );
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<const int_array&>().unchecked_front()),
+                const int&
+            >
+        );
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<int_array&>().unchecked_back()),
+                int&
+            >
+        );
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<const int_array&>().unchecked_back()),
+                const int&
+            >
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, unchecked_front_back__are_nothrow) {
+        static_assert(noexcept(std::declval<int_array&>().unchecked_front()));
+        static_assert(
+            noexcept(std::declval<const int_array&>().unchecked_front())
+        );
+        static_assert(noexcept(std::declval<int_array&>().unchecked_back()));
+        static_assert(
+            noexcept(std::declval<const int_array&>().unchecked_back())
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, unchecked_front_back__are_constexpr) {
+        static_assert(rotated.unchecked_front() == 2);
+        static_assert(rotated.unchecked_back() == 1);
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, try_front_back__every_rotation) {
+        for (std::size_t k = 0; k < values.size(); ++k) {
+            int_array arr = values;
+            arr.rotate_left(k);
+            const int_array& const_arr = arr;
+
+            const auto front = arr.try_front();
+            const auto const_front = const_arr.try_front();
+            const auto back = arr.try_back();
+            const auto const_back = const_arr.try_back();
+
+            ASSERT_TRUE(front.has_value()) << "rotated by " << k;
+            ASSERT_TRUE(const_front.has_value()) << "rotated by " << k;
+            ASSERT_TRUE(back.has_value()) << "rotated by " << k;
+            ASSERT_TRUE(const_back.has_value()) << "rotated by " << k;
+            EXPECT_EQ(&front->get(), &arr[0]) << "rotated by " << k;
+            EXPECT_EQ(&const_front->get(), &arr[0]) << "rotated by " << k;
+            EXPECT_EQ(&back->get(), &arr[4]) << "rotated by " << k;
+            EXPECT_EQ(&const_back->get(), &arr[4]) << "rotated by " << k;
+        }
+    }
+
+    TEST_F(method_tests, try_front_back__write_through) {
+        string_array arr{"a", "b", "c"};
+        arr.rotate_left();
+
+        const auto front = arr.try_front();
+        const auto back = arr.try_back();
+        ASSERT_TRUE(front.has_value());
+        ASSERT_TRUE(back.has_value());
+        front->get() = "y";
+        back->get() = "z";
+
+        EXPECT_THAT(to_vector(arr), ::testing::ElementsAre("y", "c", "z"));
+    }
+
+    TEST_F(method_tests, try_front_back__empty_is_nullopt) {
+        empty_array arr;
+        const empty_array& const_arr = arr;
+
+        EXPECT_FALSE(arr.try_front().has_value());
+        EXPECT_FALSE(const_arr.try_front().has_value());
+        EXPECT_FALSE(arr.try_back().has_value());
+        EXPECT_FALSE(const_arr.try_back().has_value());
+    }
+
+    TEST_F(method_tests, try_front_back__return_types) {
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<int_array&>().try_front()),
+                std::optional<std::reference_wrapper<int>>
+            >
+        );
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<const int_array&>().try_front()),
+                std::optional<std::reference_wrapper<const int>>
+            >
+        );
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<int_array&>().try_back()),
+                std::optional<std::reference_wrapper<int>>
+            >
+        );
+        static_assert(
+            std::is_same_v<
+                decltype(std::declval<const int_array&>().try_back()),
+                std::optional<std::reference_wrapper<const int>>
+            >
+        );
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, try_front_back__are_nothrow) {
+        static_assert(noexcept(std::declval<int_array&>().try_front()));
+        static_assert(noexcept(std::declval<const int_array&>().try_front()));
+        static_assert(noexcept(std::declval<int_array&>().try_back()));
+        static_assert(noexcept(std::declval<const int_array&>().try_back()));
+
+        SUCCEED();
+    }
+
+    TEST_F(method_tests, try_front_back__are_constexpr) {
+        static_assert(rotated.try_front()->get() == 2);
+        static_assert(rotated.try_back()->get() == 1);
+        static_assert(!empty_array().try_front().has_value());
+        static_assert(!empty_array().try_back().has_value());
+
+        SUCCEED();
+    }
+
+    #ifndef NDEBUG
+        TEST_F(method_tests, element_access__asserts_not_empty) {
+            empty_array arr;
+            const empty_array& const_arr = arr;
+
+            EXPECT_DEATH(
+                static_cast<void>(arr.at(0)),
+                "circular_array is empty"
+            );
+            EXPECT_DEATH(
+                static_cast<void>(const_arr.at(0)),
+                "circular_array is empty"
+            );
+            EXPECT_DEATH(
+                static_cast<void>(arr.unchecked_at(0)),
+                "circular_array is empty"
+            );
+            EXPECT_DEATH(
+                static_cast<void>(const_arr.unchecked_at(0)),
+                "circular_array is empty"
+            );
+            EXPECT_DEATH(
+                static_cast<void>(arr.front()),
+                "circular_array is empty"
+            );
+            EXPECT_DEATH(
+                static_cast<void>(const_arr.front()),
+                "circular_array is empty"
+            );
+            EXPECT_DEATH(
+                static_cast<void>(arr.unchecked_front()),
+                "circular_array is empty"
+            );
+            EXPECT_DEATH(
+                static_cast<void>(const_arr.unchecked_front()),
+                "circular_array is empty"
+            );
+            EXPECT_DEATH(
+                static_cast<void>(arr.back()),
+                "circular_array is empty"
+            );
+            EXPECT_DEATH(
+                static_cast<void>(const_arr.back()),
+                "circular_array is empty"
+            );
+            EXPECT_DEATH(
+                static_cast<void>(arr.unchecked_back()),
+                "circular_array is empty"
+            );
+            EXPECT_DEATH(
+                static_cast<void>(const_arr.unchecked_back()),
+                "circular_array is empty"
+            );
+        }
+    #endif
 
     TEST_F(method_tests, begin_end__walk_in_order) {
         EXPECT_THAT(to_vector(values), ::testing::ElementsAre(0, 1, 2, 3, 4));

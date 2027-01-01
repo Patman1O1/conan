@@ -2,6 +2,7 @@
 #define CONTAINERS_CIRCULAR_ARRAY_HPP
 
 // ISO C Includes
+#include <cassert>
 #include <cstddef>
 
 // ISO C++ Includes
@@ -21,8 +22,6 @@
 #include "containers/detail/circular_array/iterator.hpp"
 #include "containers/detail/inner_array.hpp"
 #include "containers/detail/synth_three_way_fn.hpp"
-
-#include <filesystem>
 
 namespace containers {
     // ── `class circular_array` Definition ───────────────────────────────────
@@ -163,7 +162,14 @@ namespace containers {
         [[nodiscard]]
         constexpr auto unchecked_at(
             const size_type pos
-        ) noexcept -> reference { return (*this)[pos]; }
+        ) noexcept -> reference {
+            assert(
+                !this->empty()
+                &&
+                "containers::circular_array: circular_array is empty"
+            );
+            return (*this)[pos];
+        }
 
         [[nodiscard]]
         constexpr auto unchecked_at(
@@ -223,36 +229,36 @@ namespace containers {
 
         [[nodiscard]]
         constexpr auto unchecked_front() noexcept -> reference {
-            return this->unchecked_at(this->offset);
+            return this->unchecked_at(0);
         }
 
         [[nodiscard]]
         constexpr auto unchecked_front() const noexcept -> const_reference {
-            return this->unchecked_at(this->offset);
+            return this->unchecked_at(0);
         }
 
         // Only a non-empty array has a first element.
         [[nodiscard]]
         constexpr auto front() -> reference {
-            return this->at(this->offset);
+            return this->at(0);
         }
 
         [[nodiscard]]
         constexpr auto front() const noexcept -> const_reference {
-            return this->at(this->offset);
+            return this->at(0);
         }
 
         [[nodiscard]]
         constexpr auto try_front(
         ) noexcept -> std::optional<std::reference_wrapper<value_type>> {
-            return this->try_at(this->offset);
+            return this->try_at(0);
         }
 
         [[nodiscard]]
         constexpr auto try_front(
         ) const noexcept -> std::optional<
             std::reference_wrapper<const value_type>
-        > { return this->try_at(this->offset); }
+        > { return this->try_at(0); }
 
         [[nodiscard]]
         constexpr auto unchecked_back() noexcept -> reference {
