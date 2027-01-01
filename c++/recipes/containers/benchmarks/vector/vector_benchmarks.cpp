@@ -6,8 +6,10 @@
 #include <array>
 #include <algorithm>
 #include <concepts>
+#include <memory>
 #include <random>
 #include <string>
+#include <utility>
 #include <vector>
 
 // Google Benchmark Includes
@@ -28,6 +30,8 @@ namespace containers::vector_benchmarks {
         auto make_value(const std::size_t i) -> T {
             if constexpr (std::same_as<T, std::string>) {
                 return "a string too long to be inline " + std::to_string(i);
+            } else if constexpr (std::same_as<T, std::unique_ptr<int>>) {
+                return std::make_unique<int>(static_cast<int>(i));
             } else {
                 return static_cast<T>(i);
             }
@@ -108,6 +112,23 @@ namespace containers::vector_benchmarks {
             count_items(state);
         }
 
+        // Moves every element to a bigger buffer, and then to one that fits
+        // them exactly.
+        template<typename Container>
+        void reallocate(benchmark::State& state) {
+            const std::size_t count = size_of(state);
+            Container values = filled<Container>(count);
+            values.shrink_to_fit();
+            for (auto _ : state) {
+                values.reserve(2 * count);
+                benchmark::DoNotOptimize(values);
+                values.shrink_to_fit();
+                benchmark::DoNotOptimize(values);
+                benchmark::ClobberMemory();
+            }
+            state.SetItemsProcessed(state.iterations() * state.range(0) * 2);
+        }
+
         template<typename Container>
         void iterate(benchmark::State& state) {
             Container values = filled<Container>(size_of(state));
@@ -183,6 +204,38 @@ namespace containers::vector_benchmarks {
             }
         }
 
+        // Like `insert_middle`, for elements that can't be copied: moves the
+        // last element to the middle.
+        template<typename Container>
+        void insert_middle_moved(benchmark::State& state) {
+            const std::size_t count = size_of(state);
+            Container values = filled<Container>(count);
+            const auto middle = static_cast<std::ptrdiff_t>(count / 2);
+            for (auto _ : state) {
+                auto value = std::move(values.back());
+                values.pop_back();
+                values.insert(values.begin() + middle, std::move(value));
+                benchmark::DoNotOptimize(values);
+                benchmark::ClobberMemory();
+            }
+        }
+
+        // Like `erase_middle`, for elements that can't be copied: moves the
+        // middle element to the end.
+        template<typename Container>
+        void erase_middle_moved(benchmark::State& state) {
+            const std::size_t count = size_of(state);
+            Container values = filled<Container>(count);
+            const auto middle = static_cast<std::ptrdiff_t>(count / 2);
+            for (auto _ : state) {
+                auto value = std::move(values[count / 2]);
+                values.erase(values.begin() + middle);
+                values.push_back(std::move(value));
+                benchmark::DoNotOptimize(values);
+                benchmark::ClobberMemory();
+            }
+        }
+
         // Copies in the shuffled elements, and sorts them.
         template<typename Container>
         void sort(benchmark::State& state) {
@@ -207,14 +260,22 @@ namespace containers::vector_benchmarks {
     BENCHMARK(push_back_reserved<vector<int>>)->Arg(1024)->Arg(65536);
     BENCHMARK(push_back_reserved<std::vector<int>>)->Arg(1024)->Arg(65536);
 
+    BENCHMARK(reallocate<vector<int>>)->Arg(1024)->Arg(65536);
+    BENCHMARK(reallocate<std::vector<int>>)->Arg(1024)->Arg(65536);
+    BENCHMARK(reallocate<vector<std::unique_ptr<int>>>)->Arg(1024)->Arg(65536);
+    BENCHMARK(reallocate<std::vector<std::unique_ptr<int>>>)
+        ->Arg(1024)->Arg(65536);
+    BENCHMARK(reallocate<vector<std::string>>)->Arg(1024)->Arg(65536);
+    BENCHMARK(reallocate<std::vector<std::string>>)->Arg(1024)->Arg(65536);
+
     BENCHMARK(iterate<vector<int>>)->Arg(1024)->Arg(65536);
     BENCHMARK(iterate<std::vector<int>>)->Arg(1024)->Arg(65536);
 
     BENCHMARK(index<vector<int>>)->Arg(1024)->Arg(65536);
     BENCHMARK(index<std::vector<int>>)->Arg(1024)->Arg(65536);
 
-    BENCHMARK(copy<vector<int>>)->Arg(1024)->Arg(65536);
-    BENCHMARK(copy<std::vector<int>>)->Arg(1024)->Arg(65536);
+    BENCHMARK(copy<vector<int>>)->Arg(16)->Arg(1024)->Arg(65536);
+    BENCHMARK(copy<std::vector<int>>)->Arg(16)->Arg(1024)->Arg(65536);
     BENCHMARK(copy<vector<std::string>>)->Arg(1024)->Arg(65536);
     BENCHMARK(copy<std::vector<std::string>>)->Arg(1024)->Arg(65536);
 
@@ -225,6 +286,16 @@ namespace containers::vector_benchmarks {
 
     BENCHMARK(erase_middle<vector<int>>)->Arg(1024)->Arg(65536);
     BENCHMARK(erase_middle<std::vector<int>>)->Arg(1024)->Arg(65536);
+
+    BENCHMARK(insert_middle_moved<vector<std::unique_ptr<int>>>)
+        ->Arg(1024)->Arg(65536);
+    BENCHMARK(insert_middle_moved<std::vector<std::unique_ptr<int>>>)
+        ->Arg(1024)->Arg(65536);
+
+    BENCHMARK(erase_middle_moved<vector<std::unique_ptr<int>>>)
+        ->Arg(1024)->Arg(65536);
+    BENCHMARK(erase_middle_moved<std::vector<std::unique_ptr<int>>>)
+        ->Arg(1024)->Arg(65536);
 
     BENCHMARK(sort<vector<int>>)->Arg(1024)->Arg(65536);
     BENCHMARK(sort<std::vector<int>>)->Arg(1024)->Arg(65536);

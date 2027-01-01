@@ -15,18 +15,85 @@
 #include <mutex>
 #include <new>
 #include <ranges>
+#include <span>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 // Google Test Includes
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 
 // Local Includes
+#include <containers/is_trivially_relocatable.hpp>
 #include <containers/vector.hpp>
+
+namespace containers::vector_testing {
+    // ── `struct relocatable` Definition ─────────────────────────────────────
+    // Opted in to being moved as raw bytes. Counts moves and live objects, and
+    // the copy that brings `countdown` to 0 throws.
+    struct relocatable {
+        // ── Fields ──────────────────────────────────────────────────────────
+        static inline int moves = 0;
+
+        static inline int live = 0;
+
+        // -1 never throws.
+        static inline int countdown = -1;
+
+        // Owns its value, so that sanitizers notice a lost or doubled one.
+        std::unique_ptr<int> value;
+
+        // ── Constructors ────────────────────────────────────────────────────
+        relocatable(const int value) : value(std::make_unique<int>(value)) {
+            if (value < 0) {
+                throw std::runtime_error("relocatable");
+            }
+            ++live;
+        }
+
+        relocatable(const struct relocatable& other)
+            : value(std::make_unique<int>(*other.value)) {
+            if (countdown > 0 && --countdown == 0) {
+                throw std::runtime_error("relocatable");
+            }
+            ++live;
+        }
+
+        relocatable(struct relocatable&& other) noexcept
+            : value(std::move(other.value)) {
+            ++moves;
+            ++live;
+        }
+
+        // ── Destructor ──────────────────────────────────────────────────────
+        ~relocatable() { --live; }
+
+        // ── Operators ───────────────────────────────────────────────────────
+        auto operator=(
+            const struct relocatable& other
+        ) -> struct relocatable& {
+            *this->value = *other.value;
+            return *this;
+        }
+
+        auto operator=(
+            struct relocatable&& other
+        ) noexcept -> struct relocatable& {
+            this->value = std::move(other.value);
+            ++moves;
+            return *this;
+        }
+    };
+} // namespace containers::vector_testing
+
+template<>
+inline constexpr bool containers::is_trivially_relocatable_v<
+    containers::vector_testing::relocatable
+> = true;
 
 namespace containers::vector_testing {
     // ── Using Declarations ──────────────────────────────────────────────────
@@ -49,6 +116,15 @@ namespace containers::vector_testing {
         class allocator_tests : public ::testing::Test {};
 
         class exception_tests : public ::testing::Test {};
+
+        class relocation_tests : public ::testing::Test {
+        protected:
+            void SetUp() override {
+                relocatable::moves = 0;
+                relocatable::live = 0;
+                relocatable::countdown = -1;
+            }
+        };
 
         class try_method_tests : public ::testing::Test {};
 
@@ -336,6 +412,20 @@ namespace containers::vector_testing {
         [[nodiscard]]
         auto input_of(const std::string& values) -> std::istringstream {
             return std::istringstream(values);
+        }
+
+        // The values of `vec`'s elements, to compare without making more
+        // elements, which would be counted.
+        template<typename Allocator>
+        [[nodiscard]]
+        auto values_of(
+            const vector<struct relocatable, Allocator>& vec
+        ) -> std::vector<int> {
+            std::vector<int> values;
+            for (const struct relocatable& element : vec) {
+                values.push_back(*element.value);
+            }
+            return values;
         }
     } // namespace
 
@@ -1532,6 +1622,192 @@ namespace containers::vector_testing {
         throwing::countdown = -1;
     }
 
+    // ── Relocation Tests ────────────────────────────────────────────────────
+    TEST_F(relocation_tests, trait) {
+        struct deleter {
+            std::string name;
+            void operator()(int* const ptr) const { delete ptr; }
+        };
+
+        static_assert(is_trivially_relocatable_v<int>);
+        static_assert(is_trivially_relocatable_v<std::unique_ptr<int>>);
+        static_assert(is_trivially_relocatable_v<std::unique_ptr<int[]>>);
+        static_assert(is_trivially_relocatable_v<struct relocatable>);
+#ifdef __GLIBCXX__
+        static_assert(!is_trivially_relocatable_v<std::string>);
+#endif
+        static_assert(
+            !is_trivially_relocatable_v<std::unique_ptr<int, struct deleter>>
+        );
+    }
+
+    TEST_F(relocation_tests, growing__never_moves_elements) {
+        {
+            vector<struct relocatable> vec;
+            for (int i = 0; i < 20; ++i) {
+                vec.emplace_back(i);
+            }
+            vec.reserve(100);
+            vec.shrink_to_fit();
+            vec.emplace(vec.begin() + 1, 99);
+
+            EXPECT_EQ(vec.size(), 21u);
+            EXPECT_EQ(*vec[0].value, 0);
+            EXPECT_EQ(*vec[1].value, 99);
+            EXPECT_EQ(*vec[20].value, 19);
+            EXPECT_EQ(relocatable::live, 21);
+            EXPECT_EQ(relocatable::moves, 0);
+        }
+        EXPECT_EQ(relocatable::live, 0);
+    }
+
+    TEST_F(relocation_tests, insert_and_erase__never_move_elements) {
+        {
+            const std::list<struct relocatable> more{7, 8};
+            vector<struct relocatable> vec{1, 2, 3, 4};
+            vec.reserve(20);
+
+            vec.emplace(vec.begin() + 1, 5);
+            EXPECT_THAT(values_of(vec), ElementsAre(1, 5, 2, 3, 4));
+            vec.insert(vec.begin(), 2, 6);
+            EXPECT_THAT(values_of(vec), ElementsAre(6, 6, 1, 5, 2, 3, 4));
+            vec.insert(vec.end() - 1, more.begin(), more.end());
+            EXPECT_THAT(values_of(vec), ElementsAre(6, 6, 1, 5, 2, 3, 7, 8, 4));
+            vec.erase(vec.begin() + 1, vec.begin() + 4);
+            EXPECT_THAT(values_of(vec), ElementsAre(6, 2, 3, 7, 8, 4));
+            vec.erase(vec.begin());
+            vec.erase(vec.end() - 1);
+            EXPECT_THAT(values_of(vec), ElementsAre(2, 3, 7, 8));
+
+            EXPECT_EQ(relocatable::live, 6);
+            EXPECT_EQ(relocatable::moves, 0);
+        }
+        EXPECT_EQ(relocatable::live, 0);
+    }
+
+    TEST_F(relocation_tests, insert__own_element) {
+        vector<struct relocatable> vec{1, 2, 3};
+        vec.reserve(20);
+
+        vec.insert(vec.begin(), vec[2]);
+        EXPECT_THAT(values_of(vec), ElementsAre(3, 1, 2, 3));
+        vec.insert(vec.begin() + 1, 2, vec[2]);
+        EXPECT_THAT(values_of(vec), ElementsAre(3, 2, 2, 1, 2, 3));
+    }
+
+    TEST_F(relocation_tests, insert__throws) {
+        {
+            const std::list<struct relocatable> more{7, 8, 9};
+            vector<struct relocatable> vec{1, 2, 3};
+            vec.reserve(20);
+
+            EXPECT_THROW(vec.emplace(vec.begin(), -1), std::runtime_error);
+            EXPECT_THAT(values_of(vec), ElementsAre(1, 2, 3));
+
+            // The first copy is the one kept aside.
+            relocatable::countdown = 3;
+            EXPECT_THROW(
+                vec.insert(vec.begin() + 1, 3, vec[0]),
+                std::runtime_error
+            );
+            EXPECT_THAT(values_of(vec), ElementsAre(1, 2, 3));
+
+            relocatable::countdown = 3;
+            EXPECT_THROW(
+                vec.insert(vec.begin() + 1, more.begin(), more.end()),
+                std::runtime_error
+            );
+            EXPECT_THAT(values_of(vec), ElementsAre(1, 2, 3));
+
+            // The same while growing.
+            vec.shrink_to_fit();
+            relocatable::countdown = 2;
+            EXPECT_THROW(
+                vec.insert(vec.begin() + 1, more.begin(), more.end()),
+                std::runtime_error
+            );
+            EXPECT_THAT(values_of(vec), ElementsAre(1, 2, 3));
+            EXPECT_EQ(relocatable::live, 6);
+        }
+        EXPECT_EQ(relocatable::live, 0);
+    }
+
+    // Short strings are stored in the string itself, which goes wrong if their
+    // bytes are moved but they point at themselves.
+    TEST_F(relocation_tests, short_strings) {
+        string_vector vec{"a", "b", "a string too long to be inline"};
+        vec.reserve(20);
+        vec.insert(vec.begin() + 1, "c");
+        vec.erase(vec.begin());
+        vec.shrink_to_fit();
+        vec.emplace_back("d");
+
+        EXPECT_THAT(
+            vec,
+            ElementsAre("c", "b", "a string too long to be inline", "d")
+        );
+    }
+
+    // Another allocator may want to see every construction.
+    TEST_F(relocation_tests, other_allocator__moves_elements) {
+        struct allocation_stats stats;
+        using allocator = struct test_allocator<struct relocatable, false>;
+        {
+            vector<struct relocatable, allocator> vec(allocator(&stats, 1));
+            vec.emplace_back(1);
+            vec.emplace_back(2);
+            vec.reserve(20);
+            vec.erase(vec.begin());
+
+            EXPECT_THAT(values_of(vec), ElementsAre(2));
+            EXPECT_GT(relocatable::moves, 0);
+        }
+        EXPECT_EQ(relocatable::live, 0);
+    }
+
+    TEST_F(relocation_tests, unique_ptr_elements) {
+        move_only_vector vec;
+        for (int i = 0; i < 10; ++i) {
+            vec.insert(vec.begin() + vec.size() / 2, std::make_unique<int>(i));
+        }
+        vec.erase(vec.begin() + 2, vec.begin() + 8);
+        vec.shrink_to_fit();
+        vec.push_back(std::move(vec[0]));
+
+        ASSERT_EQ(vec.size(), 5u);
+        EXPECT_EQ(vec[0], nullptr);
+        EXPECT_EQ(*vec[1], 3);
+        EXPECT_EQ(*vec[2], 2);
+        EXPECT_EQ(*vec[3], 0);
+        EXPECT_EQ(*vec[4], 1);
+    }
+
+    TEST_F(relocation_tests, copying_bytes__every_source) {
+        const int source[]{1, 2, 3};
+        const volatile int volatile_source[]{1, 2, 3};
+        const short converted[]{1, 2, 3};
+
+        int_vector vec(std::begin(source), std::end(source));
+        EXPECT_THAT(vec, ElementsAre(1, 2, 3));
+        vec.insert(vec.begin() + 1, std::begin(source), std::end(source));
+        EXPECT_THAT(vec, ElementsAre(1, 1, 2, 3, 2, 3));
+        vec.assign(std::begin(source), std::end(source));
+        EXPECT_THAT(vec, ElementsAre(1, 2, 3));
+        vec.append_range(source);
+        EXPECT_THAT(vec, ElementsAre(1, 2, 3, 1, 2, 3));
+        vec.assign(std::begin(converted), std::end(converted));
+        EXPECT_THAT(vec, ElementsAre(1, 2, 3));
+        vec.insert(
+            vec.begin(),
+            std::begin(volatile_source),
+            std::end(volatile_source)
+        );
+        EXPECT_THAT(vec, ElementsAre(1, 2, 3, 1, 2, 3));
+        vec.append_range(std::span<const int>());
+        vec.assign_range(std::span<const int>());
+        EXPECT_TRUE(vec.empty());
+    }
+
     // ── Try Method Tests ────────────────────────────────────────────────────
     TEST_F(try_method_tests, every_one_is_noexcept) {
         using vec_t = throwing_vector;
@@ -1861,6 +2137,23 @@ namespace containers::vector_testing {
     }
 
     // ── Constexpr Tests ─────────────────────────────────────────────────────
+    // Raw bytes can't be copied in a constant expression.
+    TEST_F(constexpr_tests, relocatable_elements) {
+        static_assert([] {
+            move_only_vector vec;
+            for (int i = 0; i < 5; ++i) {
+                vec.push_back(std::make_unique<int>(i));
+            }
+            vec.reserve(20);
+            vec.insert(vec.begin() + 1, std::make_unique<int>(10));
+            vec.erase(vec.begin() + 2);
+            return vec.size() == 5 && *vec[0] == 0 && *vec[1] == 10 &&
+                *vec[2] == 2 && *vec[4] == 4;
+        }());
+
+        SUCCEED();
+    }
+
     TEST_F(constexpr_tests, builds_at_compile_time) {
         constexpr int sum = [] {
             int_vector vec;

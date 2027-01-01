@@ -3,6 +3,7 @@
 
 // ISO C Includes
 #include <cstddef>
+#include <cstring>
 
 // ISO C++ Includes
 #include <algorithm>
@@ -23,6 +24,7 @@
 // Local Includes
 #include "containers/detail/vector/concepts.hpp"
 #include "containers/detail/synth_three_way_fn.hpp"
+#include "containers/is_trivially_relocatable.hpp"
 
 namespace containers {
     // ── `enum class vector_error` Definition ────────────────────────────────
@@ -75,6 +77,11 @@ namespace containers {
     // into the vector (`v.push_back(v[0])`) stay valid. The old elements are
     // then moved across if their move constructor can't throw, and copied
     // otherwise, so a failure leaves the vector as it was.
+    //
+    // With `std::allocator`, elements for which `is_trivially_relocatable_v`
+    // is true are instead moved as raw bytes, when growing and when inserting
+    // or erasing in the middle. Their move constructors, move assignments and
+    // the destructors of the moved-from elements are then not called.
     //
     // Every function that can throw has a `noexcept` version whose name starts
     // with `try_`, which returns the reason for the failure instead (`try_at`
@@ -159,6 +166,20 @@ namespace containers {
             ) -> temporary_value& = delete;
         };
 
+        // ── `union relocated_value` Definition ──────────────────────────────
+        // Room for a value that is moved out as raw bytes, so it must not be
+        // destroyed here.
+        union relocated_value {
+            // ── Fields ──────────────────────────────────────────────────────
+            value_type value;
+
+            // ── Constructors ────────────────────────────────────────────────
+            relocated_value() noexcept {}
+
+            // ── Destructor ──────────────────────────────────────────────────
+            ~relocated_value() {}
+        };
+
         // ── Fields ──────────────────────────────────────────────────────────
         [[no_unique_address]]
         allocator_type alloc_;
@@ -169,6 +190,71 @@ namespace containers {
         size_type sz_;
 
         size_type cap_;
+
+        // ── Static Methods (Private) ────────────────────────────────────────
+        // Whether elements are moved to a new address as raw bytes. Another
+        // allocator may want to see every construction and destruction, so
+        // only `std::allocator` qualifies. A function, not a constant, so
+        // that `T` may still be incomplete when the class is instantiated.
+        [[nodiscard]]
+        static consteval auto relocates_bytes() noexcept -> bool {
+            return std::same_as<allocator_type, std::allocator<value_type>> &&
+                is_trivially_relocatable_v<value_type>;
+        }
+
+        // Whether each element can be moved to a new address and destroyed
+        // right away, because nothing can fail halfway.
+        [[nodiscard]]
+        static consteval auto relocates_one_by_one() noexcept -> bool {
+            return std::same_as<allocator_type, std::allocator<value_type>> &&
+                std::is_nothrow_move_constructible_v<value_type>;
+        }
+
+        // Whether copying the elements `It` points to is the same as copying
+        // their bytes: they are `T`s side by side in memory, and copying one
+        // runs no code. This leaves out `volatile` elements.
+        template<typename It>
+        [[nodiscard]]
+        static consteval auto copies_bytes() noexcept -> bool {
+            if constexpr (std::contiguous_iterator<It>) {
+                using source = std::iter_reference_t<It>;
+                return std::same_as<
+                        allocator_type,
+                        std::allocator<value_type>
+                    > &&
+                    std::same_as<
+                        std::remove_const_t<std::remove_reference_t<source>>,
+                        value_type
+                    > &&
+                    std::is_trivially_copyable_v<value_type> &&
+                    std::is_trivially_constructible_v<value_type, source>;
+            } else {
+                return false;
+            }
+        }
+
+        // Copies the bytes of `n` elements from `src` to `dest`, which may
+        // overlap only if `Overlap` is true. Null pointers are fine when `n`
+        // is 0. The casts tell the compiler that this is on purpose, for
+        // types that aren't trivially copyable.
+        template<bool Overlap>
+        static void copy_bytes(
+            const value_type* const src,
+            const size_type n,
+            value_type* const dest
+        ) noexcept {
+            if (n == 0) {
+                return;
+            }
+
+            void* const to = static_cast<void*>(dest);
+            const void* const from = static_cast<const void*>(src);
+            if constexpr (Overlap) {
+                std::memmove(to, from, n * sizeof(value_type));
+            } else {
+                std::memcpy(to, from, n * sizeof(value_type));
+            }
+        }
 
         // ── Methods (Private) ───────────────────────────────────────────────
         [[nodiscard]]
@@ -254,6 +340,52 @@ namespace containers {
             }
         }
 
+        // Constructs `n` elements from `where` on, as copies of the ones from
+        // `first` on, which ends up after the last one copied. If a copy
+        // throws, destroys the copies made so far and rethrows.
+        template<typename It>
+        constexpr void construct_from(
+            pointer const where,
+            const size_type n,
+            It& first
+        ) {
+            if constexpr (copies_bytes<It>()) {
+                if !consteval {
+                    copy_bytes<false>(std::to_address(first), n, where);
+                    first += static_cast<std::iter_difference_t<It>>(n);
+                    return;
+                }
+            }
+
+            this->construct_n(where, n, [&](pointer const p) -> void {
+                this->construct(p, *first);
+                ++first;
+            });
+        }
+
+        // Inserts `count` elements, made by `make(where)`, before element
+        // `pos`, when there is room for them and elements can be moved as raw
+        // bytes. `make` must construct exactly `count` elements, and destroy
+        // any it made if it throws, which leaves the vector unchanged. What it
+        // reads must not be in the vector.
+        template<typename Make>
+        void insert_bytes(
+            const size_type pos,
+            const size_type count,
+            Make&& make
+        ) {
+            pointer const gap = this->raw() + pos;
+            const size_type after = this->sz_ - pos;
+            copy_bytes<true>(gap, after, gap + count);
+            try {
+                make(gap);
+            } catch (...) {
+                copy_bytes<true>(gap + count, after, gap);
+                throw;
+            }
+            this->sz_ += count;
+        }
+
         // Moves `[first, last)` into raw memory at `dest`, or copies them if
         // their move constructor could throw and they can be copied. If a
         // copy throws, destroys the copies made so far and rethrows, leaving
@@ -271,6 +403,28 @@ namespace containers {
             } catch (...) {
                 this->destroy(start, dest);
                 throw;
+            }
+        }
+
+        // Moves `n` elements from `src` into raw memory at `dest`, leaving raw
+        // memory behind. The two must not overlap. Keeping each move next to
+        // its destruction, rather than in a second loop, lets the compiler
+        // skip work on the moved-from element.
+        constexpr void relocate_nothrow(
+            pointer const src,
+            const size_type n,
+            pointer const dest
+        ) noexcept {
+            if constexpr (relocates_bytes()) {
+                if !consteval {
+                    copy_bytes<false>(src, n, dest);
+                    return;
+                }
+            }
+
+            for (size_type i = 0; i < n; ++i) {
+                this->construct(dest + i, std::move_if_noexcept(src[i]));
+                alloc_traits::destroy(this->alloc_, src + i);
             }
         }
 
@@ -330,6 +484,23 @@ namespace containers {
                 throw;
             }
 
+            if (
+                relocates_one_by_one() ||
+                (relocates_bytes() && !std::is_constant_evaluated())
+            ) {
+                this->relocate_nothrow(old_first, pos, new_first);
+                this->relocate_nothrow(
+                    old_first + pos,
+                    this->sz_ - pos,
+                    new_first + pos + count
+                );
+                this->deallocate(this->ptr_, this->cap_);
+                this->ptr_ = new_buffer;
+                this->sz_ += count;
+                this->cap_ = new_cap;
+                return;
+            }
+
             try {
                 this->relocate(old_first, old_first + pos, new_first);
             } catch (...) {
@@ -365,10 +536,12 @@ namespace containers {
                 const auto n = static_cast<size_type>(
                     std::ranges::distance(first, last)
                 );
-                this->initialize_with(n, [&](pointer const p) -> void {
-                    this->construct(p, *first);
-                    ++first;
-                });
+                if (n != 0) {
+                    this->ptr_ = this->allocate(n);
+                    this->cap_ = n;
+                    this->construct_from(this->raw(), n, first);
+                    this->sz_ = n;
+                }
             } else {
                 this->append_from(std::move(first), last);
             }
@@ -382,12 +555,8 @@ namespace containers {
                 const auto n = static_cast<size_type>(
                     std::ranges::distance(first, last)
                 );
-                this->resize_with(
-                    this->sz_ + n,
-                    [&](pointer const p
-                ) -> void {
-                    this->construct(p, *first);
-                    ++first;
+                this->append_with(n, [&](pointer const where) -> void {
+                    this->construct_from(where, n, first);
                 });
             } else {
                 // The length isn't known, so append one at a time. If one
@@ -424,10 +593,7 @@ namespace containers {
                 }
 
                 const auto make = [&](pointer const where) -> void {
-                    this->construct_n(where, n, [&](pointer const p) {
-                        this->construct(p, *first);
-                        ++first;
-                    });
+                    this->construct_from(where, n, first);
                 };
 
                 if (n > this->cap_ - this->sz_) {
@@ -438,6 +604,13 @@ namespace containers {
                         make
                     );
                     return;
+                }
+
+                if constexpr (relocates_bytes()) {
+                    if !consteval {
+                        this->insert_bytes(pos, n, make);
+                        return;
+                    }
                 }
 
                 // Append, then rotate into place.
@@ -474,14 +647,7 @@ namespace containers {
                     const pointer new_buffer = this->allocate(n);
                     pointer const new_first = std::to_address(new_buffer);
                     try {
-                        this->construct_n(
-                            new_first,
-                            n,
-                            [&](pointer const p) -> void {
-                                this->construct(p, *first);
-                                ++first;
-                            }
-                        );
+                        this->construct_from(new_first, n, first);
                     } catch (...) {
                         this->deallocate(new_buffer, n);
                         throw;
@@ -494,19 +660,30 @@ namespace containers {
                 }
 
                 pointer const p = this->raw();
+                if constexpr (
+                    copies_bytes<It>() &&
+                    std::is_trivially_assignable_v<
+                        reference,
+                        std::iter_reference_t<It>
+                    >
+                ) {
+                    if !consteval {
+                        copy_bytes<true>(std::to_address(first), n, p);
+                        this->sz_ = n;
+                        return;
+                    }
+                }
+
                 const size_type common = std::min(n, this->sz_);
                 for (size_type i = 0; i < common; ++i, ++first) {
                     p[i] = *first;
                 }
 
                 if (n > this->sz_) {
-                    this->construct_n(
+                    this->construct_from(
                         p + this->sz_,
                         n - this->sz_,
-                        [&](pointer const q) -> void {
-                            this->construct(q, *first);
-                            ++first;
-                        }
+                        first
                     );
                 } else {
                     this->destroy(p + n, p + this->sz_);
@@ -531,6 +708,25 @@ namespace containers {
             }
         }
 
+        // Adds `count` elements, made by `make(where)`, at the end. `make` must
+        // construct exactly `count` elements, and destroy any it made if it
+        // throws, which leaves the vector unchanged.
+        template<typename Make>
+        constexpr void append_with(const size_type count, Make&& make) {
+            if (count > this->cap_ - this->sz_) {
+                this->reallocate_with(
+                    this->grown_capacity(count),
+                    this->sz_,
+                    count,
+                    make
+                );
+                return;
+            }
+
+            make(this->raw() + this->sz_);
+            this->sz_ += count;
+        }
+
         // Resizes to `n` elements, making new ones with `make(p)`.
         template<typename Make>
         constexpr void resize_with(const size_type n, Make&& make) {
@@ -541,20 +737,9 @@ namespace containers {
             }
 
             const size_type count = n - this->sz_;
-            if (n > this->cap_) {
-                this->reallocate_with(
-                    this->grown_capacity(count),
-                    this->sz_,
-                    count,
-                    [&](pointer const where) -> void {
-                        this->construct_n(where, count, make);
-                    }
-                );
-                return;
-            }
-
-            this->construct_n(this->raw() + this->sz_, count, make);
-            this->sz_ = n;
+            this->append_with(count, [&](pointer const where) -> void {
+                this->construct_n(where, count, make);
+            });
         }
 
     public:
@@ -1100,9 +1285,22 @@ namespace containers {
                 return this->begin() + pos;
             }
 
-            // `value` may be an element that rotating would move, so copy it
-            // first, then append the copies and rotate them into place.
+            // `value` may be an element that making room would move, so copy
+            // it first.
             const temporary_value copy(this->alloc_, value);
+
+            if constexpr (relocates_bytes()) {
+                if !consteval {
+                    this->insert_bytes(pos, n, [&](pointer const where) {
+                        this->construct_n(where, n, [&](pointer const p) {
+                            this->construct(p, copy.value);
+                        });
+                    });
+                    return this->begin() + pos;
+                }
+            }
+
+            // Append the copies, then rotate them into place.
             this->construct_n(
                 this->raw() + this->sz_,
                 n,
@@ -1236,6 +1434,18 @@ namespace containers {
             } else {
                 // The arguments may refer to elements that shifting would
                 // move, so make the new value first.
+                if constexpr (relocates_bytes()) {
+                    if !consteval {
+                        union relocated_value made;
+                        value_type* const value = std::addressof(made.value);
+                        this->construct(value, std::forward<Args>(args)...);
+                        this->insert_bytes(pos, 1, [&](pointer const where) {
+                            copy_bytes<false>(value, 1, where);
+                        });
+                        return this->begin() + pos;
+                    }
+                }
+
                 temporary_value made(
                     this->alloc_,
                     std::forward<Args>(args)...
@@ -1358,6 +1568,19 @@ namespace containers {
             const auto count = static_cast<size_type>(last - first);
             if (count != 0) {
                 pointer const p = this->raw();
+                if constexpr (relocates_bytes()) {
+                    if !consteval {
+                        this->destroy(p + pos, p + pos + count);
+                        copy_bytes<true>(
+                            p + pos + count,
+                            this->sz_ - pos - count,
+                            p + pos
+                        );
+                        this->sz_ -= count;
+                        return this->begin() + pos;
+                    }
+                }
+
                 std::move(p + pos + count, p + this->sz_, p + pos);
                 this->destroy(p + this->sz_ - count, p + this->sz_);
                 this->sz_ -= count;
