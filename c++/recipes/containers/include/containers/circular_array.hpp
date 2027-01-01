@@ -22,6 +22,8 @@
 #include "containers/detail/inner_array.hpp"
 #include "containers/detail/synth_three_way_fn.hpp"
 
+#include <filesystem>
+
 namespace containers {
     // ── `class circular_array` Definition ───────────────────────────────────
     template<typename T, std::size_t N>
@@ -61,7 +63,7 @@ namespace containers {
 
         // ── Methods (Private) ───────────────────────────────────────────────
         [[nodiscard]]
-        constexpr auto buffer() noexcept -> pointer {
+        constexpr auto get_values() noexcept -> pointer {
             if constexpr (N == 0) {
                 return nullptr;
             } else {
@@ -70,7 +72,7 @@ namespace containers {
         }
 
         [[nodiscard]]
-        constexpr auto buffer() const noexcept -> const_pointer {
+        constexpr auto get_values() const noexcept -> const_pointer {
             if constexpr (N == 0) {
                 return nullptr;
             } else {
@@ -102,9 +104,7 @@ namespace containers {
         constexpr circular_array() noexcept(
             std::is_nothrow_default_constructible_v<value_type>
         ) requires (
-            N == 0
-            ||
-            std::default_initializable<value_type>
+            N == 0 || std::default_initializable<value_type>
         ) : values(), offset(0) {}
 
         // Initializes the first elements from `args`, in order, and
@@ -139,14 +139,14 @@ namespace containers {
         // Wraps around: `arr[N + i]` is `arr[i]`. `N` must not be 0.
         [[nodiscard]]
         constexpr auto operator[](const size_type pos) noexcept -> reference {
-            return this->buffer()[this->slot(pos)];
+            return this->get_values()[this->slot(pos)];
         }
 
         [[nodiscard]]
         constexpr auto operator[](
             const size_type pos
         ) const noexcept -> const_reference {
-            return this->buffer()[this->slot(pos)];
+            return this->get_values()[this->slot(pos)];
         }
 
         // ── Static Methods ──────────────────────────────────────────────────
@@ -168,22 +168,34 @@ namespace containers {
         [[nodiscard]]
         constexpr auto unchecked_at(
             const size_type pos
-        ) const noexcept -> const_reference { return (*this)[pos]; }
+        ) const noexcept -> const_reference {
+            assert(
+                !this->empty()
+                &&
+                "containers::circular_array: circular_array is empty"
+            );
+            return (*this)[pos];
+        }
 
-        // Unlike `operator[]`, doesn't wrap: an index of `N` or more throws.
         [[nodiscard]]
         constexpr auto at(const size_type pos) -> reference {
-            if (pos >= N) [[unlikely]] {
-                throw std::out_of_range("containers::circular_array::at");
-            }
+            assert(
+                !this->empty()
+                &&
+                "containers::circular_array: circular_array is empty"
+            );
             return this->unchecked_at(pos);
         }
 
         [[nodiscard]]
-        constexpr auto at(const size_type pos) const -> const_reference {
-            if (pos >= N) [[unlikely]] {
-                throw std::out_of_range("containers::circular_array::at");
-            }
+        constexpr auto at(
+            const size_type pos
+        ) const noexcept -> const_reference {
+            assert(
+                !this->empty()
+                &&
+                "containers::circular_array: circular_array is empty"
+            );
             return this->unchecked_at(pos);
         }
 
@@ -191,7 +203,7 @@ namespace containers {
         constexpr auto try_at(
             const size_type pos
         ) noexcept -> std::optional<std::reference_wrapper<value_type>> {
-            if (pos >= N) [[unlikely]] {
+            if (this->empty()) [[unlikely]] {
                 return std::nullopt;
             }
             return this->unchecked_at(pos);
@@ -203,42 +215,86 @@ namespace containers {
         ) const noexcept -> std::optional<
             std::reference_wrapper<const value_type>
         > {
-            if (pos >= N) [[unlikely]] {
+            if (this->empty()) [[unlikely]] {
                 return std::nullopt;
             }
             return this->unchecked_at(pos);
         }
 
+        [[nodiscard]]
+        constexpr auto unchecked_front() noexcept -> reference {
+            return this->unchecked_at(this->offset);
+        }
+
+        [[nodiscard]]
+        constexpr auto unchecked_front() const noexcept -> const_reference {
+            return this->unchecked_at(this->offset);
+        }
+
         // Only a non-empty array has a first element.
         [[nodiscard]]
-        constexpr auto front() noexcept -> reference {
-            return this->buffer()[this->offset];
+        constexpr auto front() -> reference {
+            return this->at(this->offset);
         }
 
         [[nodiscard]]
         constexpr auto front() const noexcept -> const_reference {
-            return this->buffer()[this->offset];
+            return this->at(this->offset);
+        }
+
+        [[nodiscard]]
+        constexpr auto try_front(
+        ) noexcept -> std::optional<std::reference_wrapper<value_type>> {
+            return this->try_at(this->offset);
+        }
+
+        [[nodiscard]]
+        constexpr auto try_front(
+        ) const noexcept -> std::optional<
+            std::reference_wrapper<const value_type>
+        > { return this->try_at(this->offset); }
+
+        [[nodiscard]]
+        constexpr auto unchecked_back() noexcept -> reference {
+            return this->unchecked_at(N - 1);
+        }
+
+        [[nodiscard]]
+        constexpr auto unchecked_back() const noexcept -> const_reference {
+            return this->unchecked_at(N - 1);
         }
 
         // Only a non-empty array has a last element.
         [[nodiscard]]
-        constexpr auto back() noexcept -> reference {
-            return (*this)[N - 1];
+        constexpr auto back() -> reference {
+            return this->at(N - 1);
         }
 
         [[nodiscard]]
-        constexpr auto back() const noexcept -> const_reference {
-            return (*this)[N - 1];
+        constexpr auto back() const -> const_reference {
+            return this->at(N - 1);
+        }
+
+        [[nodiscard]]
+        constexpr auto try_back(
+        ) noexcept -> std::optional<std::reference_wrapper<value_type>> {
+            return this->try_at(N - 1);
+        }
+
+        [[nodiscard]]
+        constexpr auto try_back(
+        ) const noexcept -> std::optional<std::reference_wrapper<const value_type>> {
+            return this->try_at(N - 1);
         }
 
         [[nodiscard]]
         constexpr auto begin() noexcept -> iterator {
-            return iterator(this->buffer(), this->offset, 0);
+            return iterator(this->get_values(), this->offset, 0);
         }
 
         [[nodiscard]]
         constexpr auto begin() const noexcept -> const_iterator {
-            return const_iterator(this->buffer(), this->offset, 0);
+            return const_iterator(this->get_values(), this->offset, 0);
         }
 
         [[nodiscard]]
@@ -248,12 +304,12 @@ namespace containers {
 
         [[nodiscard]]
         constexpr auto end() noexcept -> iterator {
-            return iterator(this->buffer(), this->offset, N);
+            return iterator(this->get_values(), this->offset, N);
         }
 
         [[nodiscard]]
         constexpr auto end() const noexcept -> const_iterator {
-            return const_iterator(this->buffer(), this->offset, N);
+            return const_iterator(this->get_values(), this->offset, N);
         }
 
         [[nodiscard]]
@@ -344,20 +400,20 @@ namespace containers {
                 );
                 this->offset = 0;
             }
-            return std::span<value_type, N>(this->buffer(), N);
+            return std::span<value_type, N>(this->get_values(), N);
         }
 
         constexpr void fill(const value_type& value) {
-            std::fill_n(this->buffer(), N, value);
+            std::fill_n(this->get_values(), N, value);
         }
 
         constexpr void swap(circular_array& other) noexcept(
             N == 0 || std::is_nothrow_swappable_v<value_type>
         ) requires (N == 0 || std::is_swappable_v<value_type>) {
             std::swap_ranges(
-                this->buffer(),
-                this->buffer() + N,
-                other.buffer()
+                this->get_values(),
+                this->get_values() + N,
+                other.get_values()
             );
             std::swap(this->offset, other.offset);
         }
@@ -372,8 +428,8 @@ namespace containers {
         requires std::sortable<pointer, Compare, Projection>
         constexpr void sort(Compare comp = {}, Projection proj = {}) {
             std::ranges::sort(
-                this->buffer(),
-                this->buffer() + N,
+                this->get_values(),
+                this->get_values() + N,
                 std::move(comp),
                 std::move(proj)
             );
